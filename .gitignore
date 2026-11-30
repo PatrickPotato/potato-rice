@@ -1,0 +1,50 @@
+# Estado local del instalador y temporales del repositorio
+.install-state/
+.tmp/
+*.log
+
+# Datos de navegador y credenciales: nunca deben entrar aquí
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+cookies*
+logins*
+key4.db
+key3.db
+signons*
+places.sqlite*
+formhistory.sqlite*
+downloads.json
+search.json.mozlz4
+*.jsonlz4
+*.baklz4
+bookmarkbackups/
+sessionstore-backups/
+weave/
+storage/
+security_state/
+browser-extension-data/
+extensions/
+wallpaper.jpg
+chrome/wallpaper.jpg
+
+# Markers de sesión y metadatos personales
+.parentlock
+lock
+installs.ini
+profiles.ini
+addons.json
+containers.json
+xulstore.json
+*.pem
+*.key
+id_rsa*
+*.gpg
+*.asc
+
+# Archivos del sistema/editor
+.DS_Store
+Thumbs.db
+*.swp
+*~

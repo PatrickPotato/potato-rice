@@ -1,0 +1,44 @@
+@charset "UTF-8";
+
+/* Frieren Fox: ajustes de la página de nueva pestaña.
+   Procede de iLenslow/Firefoxcss (MIT); conserva y adapta las reglas originales. */
+
+@-moz-document url-prefix("about:newtab"), url-prefix("about:home") {
+  /* Gris #252428 -> negro puro */
+  :root {
+    --color-gray-70: #000 !important;
+    --background-color-box: #000 !important;
+    --card-background-color: #000 !important;
+    --toolbox-background-color: #000 !important;
+    --newtab-background-color-secondary: #000 !important;
+    --newtab-background-card: #000 !important;
+    --newtab-button-static-background: #000 !important;
+    --button-text-color-primary: #000 !important;
+    --button-text-color-primary-hover: #000 !important;
+  }
+
+  .releasenote {
+    color: #ffffff00 !important;
+  }
+
+  /* La imagen de fondo local se excluye del repositorio.
+     Si quieres usar una, añádela en tu perfil y declara aquí la regla:
+     body { background: url(nombre-de-imagen.jpg) !important; background-size: cover !important; } */
+
+  .personalize-button {
+    border: 0;
+    border-radius: 20px !important;
+    background-color: transparent;
+    padding: 15px;
+    background-color: color-mix(in srgb, var(--newtab-background-color) 50%, transparent);
+    border: 1px solid rgba(0, 0, 0, 0) !important;
+  }
+}
+
+/* About:welcome: el mismo gris de los botones -> negro puro */
+@-moz-document url-prefix("about:welcome") {
+  :root {
+    --button-text-color-primary: #000 !important;
+    --button-text-color-primary-hover: #000 !important;
+  }
+}
