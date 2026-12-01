@@ -42,27 +42,94 @@ sustituye buenas prácticas, actualizaciones ni criterio al usar la red.
 - `configs/quickshell/settings/`: paleta y ajustes de la sesión local.
 - `configs/sddm/`: configuración general y archivos del tema con textos en español.
 - `configs/shell/`: fragmentos opcionales de historial de shell.
-- `install.sh`: instalador interactivo, selectivo y sin red.
+- `install.sh`: instalador interactivo, selectivo y con comprobaciones.
+- `tests/test-install.sh`: pruebas locales sin tocar el sistema real.
+
+## Instalación en Arch Linux
+
+Requisitos previos:
+
+- **Arch Linux o derivado** con `ID_LIKE=arch` (por ejemplo, ML4W OS). El instalador comprueba esto antes de continuar.
+- `git` para clonar el repositorio.
+- `bash` y utilidades básicas de Arch (`coreutils`, `findutils`, `grep`, `sed`, `gawk`).
+- Dependencias según el componente:
+  - `librewolf-profile`: `librewolf`.
+  - `quickshell-ml4w` y `quickshell-overview`: `quickshell` (comando `qs`) y `hyprland` (comando `hyprctl`).
+  - `sddm-spanish`: `sddm`, Qt 6 (`qt6-declarative`) y `sudo` si no ejecutas como root.
+  - `librewolf-gtk-theme`: GTK 4 / libadwaita; no hay una comprobación automática de versión.
+
+Algunos módulos QML incluidos invocan herramientas opcionales como `wpctl`,
+`brightnessctl`, `kitty`, `nwg-displays` o `qt6ct`. No son necesarias para
+copiar los archivos y el instalador no las instala automáticamente.
+
+Clonar y ejecutar:
+
+```sh
+git clone https://github.com/PatrickPotato/potato-rice.git
+cd potato-rice
+./install.sh --dry-run
+./install.sh
+```
+
+`./install.sh` muestra el plan, comprueba el sistema y las dependencias y pide
+confirmación antes de aplicar. Después pide confirmación por cada archivo. Si
+faltan dependencias, ofrece instalarlas con `pacman` **solo tras confirmación**;
+no asume que exista un helper de AUR.
+
+### Instalación selectiva
+
+```sh
+./install.sh --component librewolf-profile --component shell-history
+./install.sh --component quickshell-ml4w --component quickshell-overview
+```
+
+Para el tema de SDDM, que escribe fuera de `$HOME`:
+
+```sh
+./install.sh --component sddm-spanish --allow-system
+```
+
+Sin `--allow-system`, esos archivos se omiten y el instalador muestra el
+comando manual correspondiente.
+
+### Copias de seguridad y desinstalación
+
+Antes de reemplazar un archivo existente, el instalador crea una copia en
+`.install-state/backups/<fecha>/` (ignorado por Git). Para usar otra ruta:
+
+```sh
+./install.sh --apply --component librewolf-profile \
+  --backup-dir "$HOME/Public/System-Configs/.tmp/backup"
+```
+
+Para revertir solo lo registrado por el instalador:
+
+```sh
+./install.sh --uninstall
+./install.sh --uninstall --component librewolf-profile
+```
+
+La desinstalación pide confirmación, no borra directorios y se niega a eliminar
+rutas que no estén dentro del destino o de las rutas de SDDM previstas.
+
+### Comprobaciones sin aplicar
+
+```sh
+bash -n install.sh
+./tests/test-install.sh
+```
+
+Las pruebas usan un directorio temporal dentro del repositorio y un
+`os-release` simulado; no modifican el sistema real.
 
 ## Documentación
 
-- [`INSTALL.md`](INSTALL.md): instalación, vista previa, desinstalación y copias de seguridad.
+- [`INSTALL.md`](INSTALL.md): requisitos, instalación limpia, backups, desinstalación y riesgos.
 - [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md): dependencias y límites de compatibilidad.
 - [`PRIVACY.md`](PRIVACY.md): criterios de exclusión, comprobaciones y riesgos restantes.
 - [`RECOMMENDATIONS.md`](RECOMMENDATIONS.md): recomendaciones opcionales generales y específicas de ML4W OS.
 - [`CREDITS.md`](CREDITS.md): procedencia, licencias y modificaciones propias.
 - [`LICENSES/`](LICENSES/): textos legales íntegros.
-
-## Uso rápido
-
-```sh
-./install.sh --list
-./install.sh --dry-run --component librewolf-profile
-./install.sh --apply --component librewolf-profile
-```
-
-La vista previa es el modo predeterminado. El instalador nunca escribe sin
-confirmación explícita y no crea copias de seguridad automáticas.
 
 ## Licencias
 

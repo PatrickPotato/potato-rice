@@ -1,23 +1,29 @@
 #!/usr/bin/env bash
-# Instalador local, selectivo y sin red para System Configs.
-# Por defecto solo muestra la vista previa; escribe únicamente con --apply.
+# Instalador local y selectivo para System Configs.
+# Por defecto muestra el plan y pide confirmación antes de escribir.
+# No usa red salvo que el usuario autorice instalar dependencias con pacman.
 
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MANIFEST_DIR="$REPO_DIR/.install-state"
+STATE_DIR="${SYSTEM_CONFIGS_STATE_DIR:-$REPO_DIR/.install-state}"
+MANIFEST_DIR="$STATE_DIR"
 MANIFEST="$MANIFEST_DIR/manifest.tsv"
 
-MODE="dry"
-TARGET="$HOME"
+MODE="ask" # ask | dry | apply
 APPLY=0
 UNINSTALL=0
 FORCE=0
 ALLOW_SYSTEM=0
 ALLOW_EXTERNAL_BACKUP=0
+ALLOW_UNSUPPORTED_OS=0
+ALLOW_PACKAGE_INSTALL=0
+IGNORE_MISSING_DEPS=0
+ASSUME_YES=0
 BACKUP_DIR=""
 LIBREWOLF_PROFILE=""
 GTK_THEME_DIR=""
+TARGET="$HOME"
 COMPONENTS=()
 
 PLAN_COMP=()
@@ -26,12 +32,24 @@ PLAN_DST=()
 PLAN_DESC=()
 PLAN_SYSTEM=()
 
+MISSING_CMDS=()
+MISSING_PKGS=()
+
+declare -A CMD_PACKAGE=(
+  [librewolf]="librewolf"
+  [qs]="quickshell"
+  [hyprctl]="hyprland"
+  [sddm]="sddm"
+  [qml6]="qt6-declarative"
+  [sudo]="sudo"
+)
+
 usage() {
   cat <<'EOF'
 Uso:
   ./install.sh --list
   ./install.sh [--dry-run | --apply] [--component NAME]... [opciones]
-  ./install.sh --uninstall [--component NAME]... [--target DIR]
+  ./install.sh --uninstall [--component NAME]... [opciones]
 
 Componentes:
   librewolf-profile   user.js, userChrome.css y userContent.css
@@ -39,24 +57,30 @@ Componentes:
   quickshell-ml4w     Shell, barra, tema, iconos y ajustes de ML4W
   quickshell-overview Módulo standalone modificado
   sddm-spanish        /etc/sddm.conf y tema SDDM en español (requiere --allow-system)
-  shell-history       Fragmentos opcionales de ~/.bashrc y ~/.zshrc
+  shell-history       Instala ~/.bashrc_custom y ~/.zshrc_custom (no edita .bashrc ni .zshrc)
   all                 Todos los componentes
 
 Opciones:
-  --dry-run               Vista previa (predeterminado)
-  --apply                 Aplicar cambios tras confirmación por archivo
+  --dry-run               Solo muestra el plan; no escribe nada
+  --apply                 Aplica tras confirmar cada archivo
   --component NAME        Repetible
   --target DIR            Raíz de destino para componentes de usuario (por defecto $HOME)
   --librewolf-profile DIR Perfil de LibreWolf donde instalar
   --gtk-theme-dir DIR     Destino de los CSS GTK (por defecto $TARGET/.config/gtk-4.0)
-  --backup-dir DIR        Copia de los archivos que se van a reemplazar
+  --backup-dir DIR        Copia de archivos reemplazados (por defecto dentro de .install-state)
   --allow-external-backup Permite --backup-dir fuera de este repositorio
   --force                 Permite reemplazar archivos existentes (con confirmación)
   --allow-system          Permite componentes que escriben fuera de $HOME
-  --uninstall             Quitar solo lo registrado en el manifiesto local
+  --install-deps          Autoriza intentar instalar dependencias faltantes con pacman
+  --ignore-missing-deps   Continúa aunque falten dependencias (bajo tu responsabilidad)
+  --allow-unsupported-os  Continúa fuera de Arch Linux o derivados
+  --yes                   No pedir confirmación (solo con --apply o --uninstall)
+  --state-dir DIR         Directorio para manifiesto y backups (por defecto .install-state)
   -h, --help              Mostrar esta ayuda
 
-Sin --apply no se escribe nada. No se crean copias automáticamente.
+Sin --dry-run, ./install.sh muestra el plan y pide confirmación antes de aplicar.
+Los archivos existentes no se reemplazan sin --force y confirmación adicional.
+Las copias de archivos reemplazados se guardan por defecto en .install-state/backups/.
 EOF
 }
 
@@ -85,14 +109,27 @@ while (($#)); do
     --backup-dir)
       (($# >= 2)) || die "--backup-dir necesita una ruta"
       BACKUP_DIR="$2"; shift ;;
+    --state-dir)
+      (($# >= 2)) || die "--state-dir necesita una ruta"
+      STATE_DIR="$2"; MANIFEST_DIR="$STATE_DIR"; MANIFEST="$MANIFEST_DIR/manifest.tsv"; shift ;;
     --allow-external-backup) ALLOW_EXTERNAL_BACKUP=1 ;;
+    --allow-unsupported-os) ALLOW_UNSUPPORTED_OS=1 ;;
+    --install-deps) ALLOW_PACKAGE_INSTALL=1 ;;
+    --ignore-missing-deps) IGNORE_MISSING_DEPS=1 ;;
     --force) FORCE=1 ;;
     --allow-system) ALLOW_SYSTEM=1 ;;
+    --yes) ASSUME_YES=1 ;;
     -h|--help) usage; exit 0 ;;
     *) die "opción desconocida: $1" ;;
   esac
   shift
 done
+
+if ((ASSUME_YES)) && ((APPLY == 0 && UNINSTALL == 0)); then
+  die "--yes requiere --apply o --uninstall"
+fi
+
+[[ "$TARGET" == "/" ]] || TARGET="${TARGET%/}"
 
 if ((${#COMPONENTS[@]} == 0)); then
   COMPONENTS+=(all)
@@ -110,6 +147,121 @@ for c in "${COMPONENTS[@]}"; do
   ((found)) || die "componente desconocido: $c"
   selected+=("$c")
 done
+
+has_cmd() { command -v "$1" >/dev/null 2>&1; }
+
+add_missing_cmd() {
+  local cmd="$1" pkg="${CMD_PACKAGE[$1]:-}" item found
+  found=0
+  for item in "${MISSING_CMDS[@]}"; do
+    [[ "$item" == "$cmd" ]] && found=1 && break
+  done
+  ((found)) || MISSING_CMDS+=("$cmd")
+  if [[ -n "$pkg" ]]; then
+    found=0
+    for item in "${MISSING_PKGS[@]}"; do
+      [[ "$item" == "$pkg" ]] && found=1 && break
+    done
+    ((found)) || MISSING_PKGS+=("$pkg")
+  fi
+}
+
+need_cmd() { has_cmd "$1" || add_missing_cmd "$1"; }
+
+check_qt6() {
+  if ! has_cmd qml6 && ! { has_cmd pkg-config && pkg-config --exists Qt6Quick; }; then
+    add_missing_cmd qml6
+  fi
+}
+
+check_os() {
+  local os_release="${SYSTEM_CONFIGS_OS_RELEASE:-/etc/os-release}"
+  local id="" like=""
+
+  if [[ -r "$os_release" ]]; then
+    id="$(awk -F= '$1 == "ID" {gsub(/"/, "", $2); print $2; exit}' "$os_release" | tr -d '\r')"
+    like="$(awk -F= '$1 == "ID_LIKE" {gsub(/"/, "", $2); print $2; exit}' "$os_release" | tr -d '\r')"
+  fi
+
+  if [[ -z "${SYSTEM_CONFIGS_OS_RELEASE:-}" && -f /etc/arch-release ]]; then
+    return 0
+  fi
+  if [[ "$id" == "arch" || " $like " == *" arch "* ]]; then
+    return 0
+  fi
+  if ((ALLOW_UNSUPPORTED_OS)); then
+    warn "Sistema no reconocido como Arch/derivado (ID='${id:-desconocido}', ID_LIKE='${like:-}').
+Se continúa por --allow-unsupported-os."
+    return 0
+  fi
+  die "Este instalador está pensado para Arch Linux o derivados con ID_LIKE=arch.
+Detectado: ID='${id:-desconocido}', ID_LIKE='${like:-}'.
+Usa --allow-unsupported-os solo si sabes que las rutas y paquetes son compatibles."
+}
+
+check_dependencies() {
+  MISSING_CMDS=()
+  MISSING_PKGS=()
+  local c
+  for c in "${selected[@]}"; do
+    case "$c" in
+      librewolf-profile)
+        need_cmd librewolf ;;
+      quickshell-ml4w|quickshell-overview)
+        need_cmd qs
+        need_cmd hyprctl ;;
+      sddm-spanish)
+        if ((ALLOW_SYSTEM)); then
+          need_cmd sddm
+          check_qt6
+          ((EUID == 0)) || need_cmd sudo
+        fi ;;
+    esac
+  done
+
+  if ((${#MISSING_CMDS[@]} == 0)); then
+    return 0
+  fi
+  printf 'Dependencias faltantes:\n' >&2
+  local cmd pkg
+  for cmd in "${MISSING_CMDS[@]}"; do
+    pkg="${CMD_PACKAGE[$cmd]:-}"
+    if [[ -n "$pkg" ]]; then
+      printf '  - %s (paquete sugerido: %s)\n' "$cmd" "$pkg" >&2
+    else
+      printf '  - %s\n' "$cmd" >&2
+    fi
+  done
+  return 1
+}
+
+handle_missing_dependencies() {
+  check_dependencies && return 0
+  if ((IGNORE_MISSING_DEPS)); then
+    warn "Faltan dependencias; se continúa por --ignore-missing-deps."
+    return 0
+  fi
+  if ((${#MISSING_PKGS[@]} == 0)); then
+    die "Faltan comandos sin paquete sugerido. Instálalos manualmente y vuelve a ejecutar."
+  fi
+  if ! has_cmd pacman; then
+    die "Faltan dependencias y no se encontró pacman. Instálalas manualmente:
+  ${MISSING_PKGS[*]}"
+  fi
+  if ((ASSUME_YES)) && ((ALLOW_PACKAGE_INSTALL == 0)); then
+    die "Faltan dependencias. Usa --install-deps para autorizar su instalación con pacman."
+  fi
+  if ((ALLOW_PACKAGE_INSTALL == 0)) && ! confirm "¿Instalar las dependencias faltantes con pacman?"; then
+    die "Instalación cancelada: faltan dependencias. Comando sugerido:
+  sudo pacman -S --needed -- ${MISSING_PKGS[*]}"
+  fi
+
+  local sudo_cmd=()
+  ((EUID == 0)) || sudo_cmd=(sudo)
+  printf 'Ejecutando: %s pacman -S --needed -- %s\n' "${sudo_cmd[*]:-}" "${MISSING_PKGS[*]}"
+  "${sudo_cmd[@]}" pacman -S --needed -- "${MISSING_PKGS[@]}" || die "pacman no pudo instalar las dependencias. Si algún paquete no está en los repositorios oficiales, instálalo manualmente (por ejemplo desde AUR) y vuelve a ejecutar."
+  check_dependencies || die "Siguen faltando dependencias después de la instalación."
+}
 
 resolve_dest() {
   case "$1" in
@@ -160,6 +312,7 @@ add_plan() {
 add_tree() {
   local comp="$1" srcdir="$2" destdir="$3" desc="$4" system="$5"
   local src rel
+  [[ -d "$srcdir" ]] || die "No existe el directorio de origen: $srcdir"
   while IFS= read -r -d '' src; do
     rel="${src#"$srcdir/"}"
     add_plan "$comp" "$src" "$destdir/$rel" "$desc" "$system"
@@ -204,27 +357,14 @@ build_plan() {
   done
 }
 
-check_dependencies() {
-  local c
-  for c in "${selected[@]}"; do
-    case "$c" in
-      librewolf-profile|librewolf-gtk-theme)
-        command -v librewolf >/dev/null 2>&1 || warn "No se encontró 'librewolf' en PATH." ;;
-      quickshell-ml4w|quickshell-overview)
-        command -v qs >/dev/null 2>&1 || warn "No se encontró 'qs' (Quickshell) en PATH."
-        command -v hyprctl >/dev/null 2>&1 || warn "No se encontró 'hyprctl' (Hyprland) en PATH." ;;
-      sddm-spanish)
-        command -v sddm >/dev/null 2>&1 || warn "No se encontró 'sddm' en PATH."
-        if ! command -v qml6 >/dev/null 2>&1 && ! { command -v pkg-config >/dev/null 2>&1 && pkg-config --exists Qt6Quick; }; then
-          warn "No se verificó Qt 6 (qml6 o pkg-config Qt6Quick)."
-        fi ;;
-    esac
-  done
-}
-
 show_plan() {
-  local i dest
-  printf '\nModo: %s\n' "$([[ "$MODE" == "apply" ]] && printf 'APLICACIÓN' || printf 'VISTA PREVIA')"
+  local i dest label
+  case "$MODE" in
+    dry) label="VISTA PREVIA" ;;
+    apply) label="APLICACIÓN" ;;
+    *) label="VISTA PREVIA (se pedirá confirmación)" ;;
+  esac
+  printf '\nModo: %s\n' "$label"
   printf 'Destino base: %s\n\n' "$TARGET"
   for ((i=0; i<${#PLAN_SRC[@]}; i++)); do
     dest="$(resolve_dest "${PLAN_DST[$i]}")"
@@ -235,68 +375,126 @@ show_plan() {
       warn "La ruta de destino o su directorio es un enlace simbólico; se pedirá confirmación extra."
     fi
   done
+  if [[ " ${selected[*]} " == *" sddm-spanish "* ]] && ((ALLOW_SYSTEM == 0)); then
+    warn "sddm-spanish está seleccionado pero se omitirá sin --allow-system."
+  fi
   printf '\nTotal de archivos en el plan: %s\n' "${#PLAN_SRC[@]}"
 }
 
 confirm() {
   local answer
+  if ((ASSUME_YES)); then
+    return 0
+  fi
   read -r -p "$1 [s/N] " answer || return 1
   [[ "$answer" == [sSyY] || "$answer" == "si" || "$answer" == "SI" || "$answer" == "sí" || "$answer" == "SÍ" ]]
 }
 
 prepare_backup_dir() {
-  [[ -n "$BACKUP_DIR" ]] || return 0
+  if [[ -z "$BACKUP_DIR" ]]; then
+    BACKUP_DIR="$MANIFEST_DIR/backups/$(date +%Y%m%d-%H%M%S)"
+  fi
   case "$BACKUP_DIR" in
     "$REPO_DIR"/*) ;;
+    "$MANIFEST_DIR"/*) ;;
     *)
-      ((ALLOW_EXTERNAL_BACKUP)) || die "La copia debe estar dentro de $REPO_DIR salvo --allow-external-backup"
+      ((ALLOW_EXTERNAL_BACKUP)) || die "La copia debe estar dentro de $REPO_DIR o del --state-dir salvo --allow-external-backup"
       ;;
   esac
-  mkdir -p "$BACKUP_DIR"
+  mkdir -p "$BACKUP_DIR" || die "No se pudo crear el directorio de copias: $BACKUP_DIR"
 }
 
 backup_file() {
-  local dest="$1"
-  [[ -n "$BACKUP_DIR" && -f "$dest" ]] || return 0
-  local rel="${dest#/}"
-  mkdir -p "$BACKUP_DIR/$rel"
-  cp -p -- "$dest" "$BACKUP_DIR/$rel/$(basename "$dest")"
+  local dest="$1" rel
+  [[ -e "$dest" || -L "$dest" ]] || return 0
+  rel="${dest#/}"
+  mkdir -p "$BACKUP_DIR/$(dirname "$rel")" \
+    || die "No se pudo preparar el directorio de copia para $dest. El archivo no se reemplazó."
+  if cp -p -- "$dest" "$BACKUP_DIR/$rel" 2>/dev/null; then
+    printf 'Copia: %s -> %s\n' "$dest" "$BACKUP_DIR/$rel"
+    return 0
+  fi
+  if ((EUID != 0)) && has_cmd sudo; then
+    confirm "¿Usar sudo para copiar $dest antes de reemplazarlo?" \
+      || die "No se pudo respaldar $dest. El archivo no se reemplazó."
+    if sudo cp -p -- "$dest" "$BACKUP_DIR/$rel"; then
+      printf 'Copia: %s -> %s\n' "$dest" "$BACKUP_DIR/$rel"
+      return 0
+    fi
+  fi
+  die "No se pudo crear la copia de $dest. No se reemplazó el archivo."
 }
 
 record_manifest() {
   local comp="$1" dest="$2" src="$3"
-  mkdir -p "$MANIFEST_DIR"
-  touch "$MANIFEST"
+  mkdir -p "$MANIFEST_DIR" || die "No se pudo crear el directorio de estado: $MANIFEST_DIR"
+  touch "$MANIFEST" || die "No se pudo escribir el manifiesto: $MANIFEST"
   grep -Fq $'\t'"$dest"$'\t' "$MANIFEST" || printf '%s\t%s\t%s\n' "$comp" "$dest" "$src" >> "$MANIFEST"
 }
 
 install_one() {
   local src="$1" dest="$2" comp="$3" system="$4" exists=0 dest_display
+  [[ -f "$src" ]] || die "No existe el archivo de origen: $src"
   dest="$(resolve_dest "$dest")"
   dest_display="$dest"
-  [[ -f "$dest" ]] && exists=1
+  if [[ -d "$dest" && ! -L "$dest" ]]; then
+    die "El destino es un directorio y no se puede reemplazar con un archivo: $dest"
+  fi
+  [[ -e "$dest" ]] && exists=1
 
   if ((exists)); then
-    ((FORCE)) || { printf 'Omitido (existe): %s\n' "$dest_display"; return 0; }
+    if ((FORCE == 0)); then
+      printf 'Omitido (existe; usa --force para reemplazar): %s\n' "$dest_display"
+      return 0
+    fi
     confirm "¿Reemplazar archivo existente $dest_display?" || { printf 'Omitido: %s\n' "$dest_display"; return 0; }
   fi
   if [[ -L "$dest" || -L "$(dirname "$dest")" ]]; then
     confirm "La ruta usa enlaces simbólicos. ¿Continuar con $dest_display?" || return 0
   fi
   if ((system)) && ((EUID != 0)); then
-    ((ALLOW_SYSTEM)) || { printf 'Omitido (requiere --allow-system): %s\n' "$dest_display"; return 0; }
+    if ((ALLOW_SYSTEM == 0)); then
+      printf 'Omitido (requiere --allow-system): %s\n' "$dest_display"
+      printf '  Comando manual: sudo install -D -m 0644 %q %q\n' "$src" "$dest_display"
+      return 0
+    fi
     confirm "¿Usar sudo para escribir $dest_display?" || return 0
   fi
   confirm "¿Instalar $dest_display?" || { printf 'Omitido: %s\n' "$dest_display"; return 0; }
 
   backup_file "$dest"
   if ((system)) && ((EUID != 0)); then
-    sudo install -D -m 0644 -- "$src" "$dest"
+    sudo install -D -m 0644 -- "$src" "$dest" \
+      || die "No se pudo instalar $dest con sudo. No se registró en el manifiesto."
   else
-    install -D -m 0644 -- "$src" "$dest"
+    install -D -m 0644 -- "$src" "$dest" \
+      || die "No se pudo instalar $dest. No se registró en el manifiesto."
   fi
   record_manifest "$comp" "$dest" "$src"
   printf 'Instalado: %s\n' "$dest_display"
+}
+
+is_allowed_dest() {
+  local dest="$1"
+  case "$dest" in
+    "$TARGET"/*) return 0 ;;
+    /etc/sddm.conf) return 0 ;;
+    /usr/share/sddm/themes/ml4w/*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+remove_one() {
+  local dest="$1"
+  if rm -f -- "$dest" 2>/dev/null; then
+    return 0
+  fi
+  if ((EUID == 0)); then
+    die "No se pudo eliminar $dest aunque se ejecuta como root."
+  fi
+  has_cmd sudo || die "No se puede eliminar $dest: faltan permisos y no hay sudo disponible."
+  confirm "¿Usar sudo para eliminar $dest?" || return 1
+  sudo rm -f -- "$dest" || die "No se pudo eliminar $dest con sudo."
 }
 
 uninstall() {
@@ -304,23 +502,43 @@ uninstall() {
     printf 'No hay manifiesto de instalación. Revisa INSTALL.md para quitar los archivos manualmente.\n'
     return 0
   fi
-  local comp dest src line keep=() answer
-  while IFS=$'\t' read -r comp dest src; do
+  local comp dest src line keep=() tmp_manifest="$MANIFEST.tmp.$$"
+  # El manifiesto se lee por el descriptor 3 para que las confirmaciones
+  # sigan leyendo de la entrada estándar y no consuman líneas del manifiesto.
+  while IFS=$'\t' read -r comp dest src <&3; do
     [[ -n "$dest" ]] || continue
     if ((${#selected[@]})) && [[ "${selected[0]}" != "all" ]]; then
       local match=0 s
       for s in "${selected[@]}"; do [[ "$s" == "$comp" ]] && match=1 && break; done
       ((match)) || { keep+=("$comp"$'\t'"$dest"$'\t'"$src"); continue; }
     fi
+    if ! is_allowed_dest "$dest"; then
+      warn "Ruta fuera de las raíces permitidas; no se elimina: $dest"
+      keep+=("$comp"$'\t'"$dest"$'\t'"$src")
+      continue
+    fi
+    if [[ -d "$dest" && ! -L "$dest" ]]; then
+      warn "Es un directorio; no se elimina con este instalador: $dest"
+      keep+=("$comp"$'\t'"$dest"$'\t'"$src")
+      continue
+    fi
+    if [[ ! -e "$dest" && ! -L "$dest" ]]; then
+      printf 'Ya no existe: %s\n' "$dest"
+      continue
+    fi
     printf 'Desinstalar: %s (%s)\n' "$dest" "$comp"
     if ! confirm "¿Eliminar ese archivo?"; then
       keep+=("$comp"$'\t'"$dest"$'\t'"$src")
       continue
     fi
-    rm -f -- "$dest"
-  done < "$MANIFEST"
-  : > "$MANIFEST"
-  for line in "${keep[@]:-}"; do [[ -n "$line" ]] && printf '%s\n' "$line" >> "$MANIFEST"; done
+    if ! remove_one "$dest"; then
+      keep+=("$comp"$'\t'"$dest"$'\t'"$src")
+    fi
+  done 3< "$MANIFEST"
+  {
+    for line in "${keep[@]:-}"; do [[ -n "$line" ]] && printf '%s\n' "$line"; done
+  } > "$tmp_manifest"
+  mv -f -- "$tmp_manifest" "$MANIFEST" || die "No se pudo actualizar el manifiesto: $MANIFEST"
   printf 'Desinstalación terminada. El manifiesto conserva solo los archivos no eliminados.\n'
 }
 
@@ -329,14 +547,22 @@ if ((UNINSTALL)); then
   exit 0
 fi
 
+check_os
 build_plan
-((${#PLAN_SRC[@]})) || die "El plan quedó vacío; revisa los componentes y dependencias."
-check_dependencies
+((${#PLAN_SRC[@]})) || die "El plan quedó vacío; revisa los componentes, dependencias y el perfil de LibreWolf."
 show_plan
 
-if ((APPLY == 0)); then
+if [[ "$MODE" == "dry" ]]; then
+  check_dependencies || warn "La vista previa no instala dependencias; revisa lo indicado antes de aplicar."
   printf '\nVista previa completada. No se escribió ningún archivo.\n'
   exit 0
+fi
+
+handle_missing_dependencies
+
+if [[ "$MODE" == "ask" ]]; then
+  confirm "¿Aplicar estos cambios?" || { printf 'Cancelado. No se escribió ningún archivo.\n'; exit 0; }
+  APPLY=1
 fi
 
 prepare_backup_dir
@@ -344,4 +570,4 @@ printf '\nAplicando cambios. Cada archivo requiere confirmación.\n'
 for ((i=0; i<${#PLAN_SRC[@]}; i++)); do
   install_one "${PLAN_SRC[$i]}" "${PLAN_DST[$i]}" "${PLAN_COMP[$i]}" "${PLAN_SYSTEM[$i]}"
 done
-printf '\nProceso terminado. No se crearon copias salvo que hayas indicado --backup-dir.\n'
+printf '\nProceso terminado. Copias de archivos reemplazados: %s\n' "$BACKUP_DIR"

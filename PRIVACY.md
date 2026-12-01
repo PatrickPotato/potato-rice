@@ -31,5 +31,6 @@ cuentas, identificadores de dispositivo y metadatos de perfil.
 - El clon local de ML4W no conserva historial Git útil; no fue posible generar un diff exacto contra la versión original para separar cada cambio propio. La procedencia se marca de forma conservadora.
 - Algunos componentes dependen de ML4W OS 2.16, QuickShell, Hyprland y SDDM; su funcionamiento en otras versiones no está garantizado.
 - La imagen de fondo se sustituyó por una instrucción genérica en `userContent.css`; quien instale debe decidir si añade una imagen propia.
-- El instalador escribe en rutas reales solo tras confirmación. No crea backups automáticos; si se solicitan, deben estar dentro de este repositorio salvo autorización explícita.
+- El instalador escribe en rutas reales solo tras confirmación. Crea copias automáticas de los archivos que reemplaza en `.install-state/backups/`, salvo que se indique otra ruta; una ruta externa al repositorio exige autorización explícita.
+- El instalador solo usa la red si el usuario autoriza instalar dependencias con `pacman`; no descarga configuraciones ni envía datos.
 - Ningún navegador ofrece privacidad absoluta. Una VPN, si se usa, es una herramienta opcional útil en ciertos contextos: no garantiza anonimato ni sustituye otras medidas.
