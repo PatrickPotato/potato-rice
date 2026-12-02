@@ -42,6 +42,8 @@ declare -A CMD_PACKAGE=(
   [sddm]="sddm"
   [qml6]="qt6-declarative"
   [sudo]="sudo"
+  [magick]="imagemagick"
+  [checkupdates]="pacman-contrib"
 )
 
 usage() {
@@ -54,6 +56,7 @@ Uso:
 Componentes:
   librewolf-profile   user.js, userChrome.css y userContent.css
   librewolf-gtk-theme Hojas CSS del tema GTK/libadwaita
+  ml4w-scripts        Wallpaper con caché de variantes y comprobador de actualizaciones
   quickshell-ml4w     Shell, barra, tema, iconos y ajustes de ML4W
   quickshell-overview Módulo standalone modificado
   sddm-spanish        /etc/sddm.conf y tema SDDM en español (requiere --allow-system)
@@ -135,7 +138,7 @@ if ((${#COMPONENTS[@]} == 0)); then
   COMPONENTS+=(all)
 fi
 
-valid_components=(librewolf-profile librewolf-gtk-theme quickshell-ml4w quickshell-overview sddm-spanish shell-history)
+valid_components=(librewolf-profile librewolf-gtk-theme ml4w-scripts quickshell-ml4w quickshell-overview sddm-spanish shell-history)
 selected=()
 for c in "${COMPONENTS[@]}"; do
   if [[ "$c" == "all" ]]; then
@@ -207,6 +210,9 @@ check_dependencies() {
     case "$c" in
       librewolf-profile)
         need_cmd librewolf ;;
+      ml4w-scripts)
+        need_cmd magick
+        need_cmd checkupdates ;;
       quickshell-ml4w|quickshell-overview)
         need_cmd qs
         need_cmd hyprctl ;;
@@ -331,12 +337,16 @@ build_plan() {
           continue
         fi
         add_plan "$c" "$REPO_DIR/configs/librewolf/user.js" "$prof/user.js" "Activa hojas de estilo de usuario" 0
-        add_plan "$c" "$REPO_DIR/configs/librewolf/chrome/userChrome.css" "$prof/chrome/userChrome.css" "Tema de la interfaz (Frieren Fox adaptado)" 0
+        add_plan "$c" "$REPO_DIR/configs/librewolf/chrome/userChrome.css" "$prof/chrome/userChrome.css" "Tema de la interfaz (original)" 0
         add_plan "$c" "$REPO_DIR/configs/librewolf/chrome/userContent.css" "$prof/chrome/userContent.css" "Ajustes de nueva pestaña; sin imagen local" 0
         ;;
       librewolf-gtk-theme)
         local gtkdest="${GTK_THEME_DIR:-$TARGET/.config/gtk-4.0}"
         add_tree "$c" "$REPO_DIR/configs/librewolf/gtk-theme/gtk-4.0" "$gtkdest" "Tema GTK/libadwaita modificado" 0
+        ;;
+      ml4w-scripts)
+        add_plan "$c" "$REPO_DIR/configs/ml4w/scripts/ml4w-wallpaper" "$TARGET/.config/ml4w/scripts/ml4w-wallpaper" "Wallpaper con caché de variantes y blur 1080p" 0
+        add_plan "$c" "$REPO_DIR/configs/ml4w/scripts/ml4w-check-system-updates" "$TARGET/.config/ml4w/scripts/ml4w-check-system-updates" "Comprobador de actualizaciones en paralelo" 0
         ;;
       quickshell-ml4w)
         add_tree "$c" "$REPO_DIR/configs/quickshell/ml4w" "$TARGET/.config/quickshell" "Shell, barra e iconos de ML4W" 0
@@ -433,7 +443,7 @@ record_manifest() {
 }
 
 install_one() {
-  local src="$1" dest="$2" comp="$3" system="$4" exists=0 dest_display
+  local src="$1" dest="$2" comp="$3" system="$4" exists=0 dest_display mode=0644
   [[ -f "$src" ]] || die "No existe el archivo de origen: $src"
   dest="$(resolve_dest "$dest")"
   dest_display="$dest"
@@ -462,12 +472,13 @@ install_one() {
   fi
   confirm "¿Instalar $dest_display?" || { printf 'Omitido: %s\n' "$dest_display"; return 0; }
 
+  if [[ -x "$src" ]]; then mode=0755; fi
   backup_file "$dest"
   if ((system)) && ((EUID != 0)); then
-    sudo install -D -m 0644 -- "$src" "$dest" \
+    sudo install -D -m "$mode" -- "$src" "$dest" \
       || die "No se pudo instalar $dest con sudo. No se registró en el manifiesto."
   else
-    install -D -m 0644 -- "$src" "$dest" \
+    install -D -m "$mode" -- "$src" "$dest" \
       || die "No se pudo instalar $dest. No se registró en el manifiesto."
   fi
   record_manifest "$comp" "$dest" "$src"

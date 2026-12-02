@@ -137,6 +137,16 @@ else
   bad "la desinstalación selectiva borró de más o de menos"
 fi
 
+mkdir -p "$TMP/ml4wstate"
+SYSTEM_CONFIGS_OS_RELEASE="$TMP/os-arch" "$INSTALL" --apply --yes --force \
+  --target "$TMP/ml4w" --state-dir "$TMP/ml4wstate" --component ml4w-scripts >/dev/null
+if [[ -x "$TMP/ml4w/.config/ml4w/scripts/ml4w-wallpaper" ]] \
+  && [[ -x "$TMP/ml4w/.config/ml4w/scripts/ml4w-check-system-updates" ]]; then
+  ok "instala los scripts de ML4W con permisos de ejecución"
+else
+  bad "no instaló los scripts de ML4W o perdieron el permiso de ejecución"
+fi
+
 mkdir -p "$TMP/prompt" "$TMP/promptstate"
 printf 'a\n' > "$TMP/prompt/a"; printf 'b\n' > "$TMP/prompt/b"
 printf 'shell-history\t%s\torigen\nshell-history\t%s\torigen\n' \

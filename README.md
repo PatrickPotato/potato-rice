@@ -37,6 +37,7 @@ sustituye buenas prácticas, actualizaciones ni criterio al usar la red.
 ## Contenido
 
 - `configs/librewolf/`: preferencia mínima de hojas de estilo, tema `userChrome`/`userContent` adaptado y archivos GTK del tema usado.
+- `configs/ml4w/scripts/`: scripts de wallpaper con caché y comprobador de actualizaciones en paralelo.
 - `configs/quickshell/ml4w/`: shell, barra de estado, temas e iconos procedentes del árbol de ML4W.
 - `configs/quickshell/overview/`: copia local modificada del módulo standalone de vista general.
 - `configs/quickshell/settings/`: paleta y ajustes de la sesión local.
@@ -54,6 +55,7 @@ Requisitos previos:
 - `bash` y utilidades básicas de Arch (`coreutils`, `findutils`, `grep`, `sed`, `gawk`).
 - Dependencias según el componente:
   - `librewolf-profile`: `librewolf`.
+  - `ml4w-scripts`: `imagemagick` (comando `magick`) y `pacman-contrib` (comando `checkupdates`); `paru` o `yay` para contar actualizaciones de AUR.
   - `quickshell-ml4w` y `quickshell-overview`: `quickshell` (comando `qs`) y `hyprland` (comando `hyprctl`).
   - `sddm-spanish`: `sddm`, Qt 6 (`qt6-declarative`) y `sudo` si no ejecutas como root.
   - `librewolf-gtk-theme`: GTK 4 / libadwaita; no hay una comprobación automática de versión.
@@ -80,6 +82,7 @@ no asume que exista un helper de AUR.
 
 ```sh
 ./install.sh --component librewolf-profile --component shell-history
+./install.sh --component ml4w-scripts --component quickshell-ml4w
 ./install.sh --component quickshell-ml4w --component quickshell-overview
 ```
 

@@ -7,7 +7,7 @@ import qs.CustomTheme
 
 // Shows the number of pending system updates next to a package icon. The count
 // comes from ml4w-check-system-updates (the same script the Waybar module
-// uses), polled every 30 minutes. The module hides itself completely while no
+// uses), polled every 60 minutes. The module hides itself completely while no
 // updates are available; clicking it launches the ML4W update routine.
 Rectangle {
     id: updates
@@ -115,9 +115,9 @@ Rectangle {
         }
     }
 
-    // Re-check on the same 1800s interval as the Waybar module.
+    // Re-check on the same 3600s interval as the Waybar module.
     Timer {
-        interval: 1800 * 1000
+        interval: 3600 * 1000
         running: true
         repeat: true
         onTriggered: updates.refresh()

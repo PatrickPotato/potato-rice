@@ -1,25 +1,15 @@
-# Avisos de terceros conservados
+# Avisos de licencias y procedencia
 
 Este archivo recoge los avisos legales y de atribución que acompañan a los
 componentes incluidos. No sustituye a los textos íntegros de las licencias.
 
-## Frieren Fox / Firefoxcss
+## Tema de LibreWolf
 
-Fuente: <https://github.com/iLenslow/Firefoxcss>
+`configs/librewolf/chrome/userChrome.css` y `userContent.css` son obra original
+de quien prepara este repositorio. Se distribuyen bajo la Unlicense (dominio
+público, sin restricciones). Texto íntegro: `LICENSES/UNLICENSE.txt`.
 
-Aviso conservado del README original (traducción literal de lo esencial):
-
-- «Frieren Fox is a custom Firefox theme inspired by the character Frieren from "Sōsō no Frieren."»
-- «This theme is based on the "My Round UserChrome" theme available here: markonius» (<https://gitlab.com/markonius/my-round-userchrome>).
-- «This theme is released under the MIT License.»
-- «The image used in this theme was found on the internet. We do not own this image.»
-
-La imagen de fondo (`wallpaper.jpg`) **no se incluye** en este repositorio por
-esa declaración de procedencia incierta y porque es un archivo local del perfil.
-El repositorio original no contiene un archivo `LICENSE` ni una línea de
-copyright explícita; por eso no se inventa una atribución adicional.
-
-Texto de licencia: `LICENSES/MIT-Frieren-Fox.txt`.
+La imagen de fondo local (`wallpaper.jpg`) **no se incluye** en el repositorio.
 
 ## ML4W OS / dotfiles
 

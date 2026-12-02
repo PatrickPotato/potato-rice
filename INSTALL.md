@@ -15,12 +15,17 @@ dependencias con `pacman`, y solo ocurre si tú lo confirmas o pasas
 |---|---|
 | `librewolf-profile` | `user.js`, `chrome/userChrome.css` y `chrome/userContent.css` en el perfil de LibreWolf elegido o detectado. |
 | `librewolf-gtk-theme` | `gtk.css`, `gtk-dark.css` y `libadwaita-tweaks.css` en `~/.config/gtk-4.0` o en `--gtk-theme-dir`. |
+| `ml4w-scripts` | `ml4w-wallpaper` y `ml4w-check-system-updates` en `~/.config/ml4w/scripts/`. |
 | `quickshell-ml4w` | Shell, barra, tema e iconos en `~/.config/quickshell/` y ajustes en `~/.local/share/ml4w-dotfiles-settings`. |
 | `quickshell-overview` | Módulo standalone modificado en `~/.local/share/quickshell-overview`. |
 | `sddm-spanish` | `/etc/sddm.conf` y archivos del tema en `/usr/share/sddm/themes/ml4w`. Requiere `--allow-system`. |
 | `shell-history` | `~/.bashrc_custom` y `~/.zshrc_custom`. No edita `.bashrc` ni `.zshrc`. |
 
 Puedes combinar varios componentes repitiendo `--component`.
+
+`ml4w-scripts` escribe en `~/.config/ml4w/scripts/`. Si `~/.config/ml4w` es un
+enlace simbólico a tus dotfiles activos, el componente modifica esos dotfiles;
+revisa el plan con `--dry-run` antes de aplicar y conserva una copia.
 
 ## Requisitos en un Arch Linux limpio
 
@@ -34,6 +39,7 @@ Puedes combinar varios componentes repitiendo `--component`.
 | Componente | Dependencia comprobada | Paquete sugerido |
 |---|---|---|
 | `librewolf-profile` | `librewolf` | `librewolf` |
+| `ml4w-scripts` | `magick`, `checkupdates` | `imagemagick`, `pacman-contrib` |
 | `quickshell-ml4w` | `qs`, `hyprctl` | `quickshell`, `hyprland` |
 | `quickshell-overview` | `qs`, `hyprctl` | `quickshell`, `hyprland` |
 | `sddm-spanish` | `sddm`, Qt 6 (`qml6` o `pkg-config Qt6Quick`), `sudo` si no eres root | `sddm`, `qt6-declarative`, `sudo` |
@@ -66,6 +72,7 @@ Si algo falla, se detiene con un mensaje y no continúa con el siguiente archivo
 
 ```sh
 ./install.sh --component librewolf-profile --component shell-history
+./install.sh --component ml4w-scripts --component quickshell-ml4w
 ./install.sh --component quickshell-ml4w --component quickshell-overview
 ```
 
