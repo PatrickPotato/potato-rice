@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+#   ____ _ _       _     _     _
+#  / ___| (_)_ __ | |__ (_)___| |_
+# | |   | | | '_ \| '_ \| / __| __|
+# | |___| | | |_) | | | | \__ \ |_
+#  \____|_|_| .__/|_| |_|_|___/\__|
+#           |_|
+#
+# -----------------------------------------------------
+# ML4W clipboard manager (cliphist + rofi)
+# -----------------------------------------------------
+set -uo pipefail
+
+ROFI_CONFIG="$HOME/.config/rofi/config-cliphist.rasi"
+LAUNCHER_FILE="$HOME/.config/ml4w/settings/launcher"
+WIPE_MARKER="__ml4w_wipe__"
+EMPTY_MARKER="__ml4w_empty__"
+
+notify() {
+    [[ "${ML4W_CLIPHIST_QUIET:-0}" == "1" ]] && return 0
+    command -v notify-send >/dev/null 2>&1 || return 0
+    [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] || return 0
+
+    if [[ -n "${2:-}" ]]; then
+        notify-send -t 3000 -a "Portapapeles" "$1" "$2" >/dev/null 2>&1 || true
+    else
+        notify-send -t 3000 -a "Portapapeles" "$1" >/dev/null 2>&1 || true
+    fi
+}
+
+cliphist_db_path() {
+    # cliphist writes the flag list (including the resolved db path) to stderr.
+    cliphist version 2>&1 | awk -F '\t' '$1 == "db-path" { print $2; exit }'
+}
+
+wipe_history() {
+    local clear_clipboard="${1:-0}"
+
+    if ! command -v cliphist >/dev/null 2>&1; then
+        printf '%s\n' "No se encontró cliphist" >&2
+        return 1
+    fi
+
+    if [[ "$clear_clipboard" == "1" ]]; then
+        if ! command -v wl-copy >/dev/null 2>&1; then
+            printf '%s\n' "No se encontró wl-copy" >&2
+            return 1
+        fi
+
+        if ! wl-copy --clear >/dev/null 2>&1; then
+            printf '%s\n' "No se pudo vaciar el portapapeles del sistema" >&2
+            return 1
+        fi
+    fi
+
+    if ! cliphist wipe >/dev/null 2>&1; then
+        printf '%s\n' "No se pudo vaciar el historial de cliphist" >&2
+        return 1
+    fi
+}
+
+list_entries() {
+    local entries
+    entries="$(cliphist list 2>/dev/null || true)"
+
+    if [[ -n "$entries" ]]; then
+        printf '%s\n' "$entries"
+    else
+        printf '%s\t%s\n' "$EMPTY_MARKER" "∅ Historial vacío"
+    fi
+
+    printf '%s\t%s\n' "$WIPE_MARKER" "⌫ Vaciar historial"
+}
+
+run_rofi() {
+    rofi -dmenu -replace -config "$ROFI_CONFIG" -display-columns 2 "$@"
+}
+
+delete_entry() {
+    local selected
+    selected="$(list_entries | run_rofi)" || return 0
+    [[ -z "$selected" ]] && return 0
+
+    case "$selected" in
+        "$EMPTY_MARKER"*) return 0 ;;
+        "$WIPE_MARKER"*) wipe_history; return 0 ;;
+    esac
+
+    printf '%s\n' "$selected" | cliphist delete
+    notify "Entrada eliminada"
+}
+
+paste_selection() {
+    local selected="$1"
+    local target_addr="$2"
+    local target_class="$3"
+    local mods="CTRL"
+    local result
+
+    if ! printf '%s\n' "$selected" | cliphist decode | wl-copy; then
+        notify "No se pudo recuperar la entrada del historial"
+        return 1
+    fi
+
+    if [[ -z "$target_addr" ]]; then
+        notify "Copiado al portapapeles" "Presiona Ctrl+V (o Ctrl+Mayús+V en una terminal) para pegar"
+        return 0
+    fi
+
+    case "${target_class,,}" in
+        *kitty*|*alacritty*|*foot*|*wezterm*|*ghostty*|*konsole*|*xterm*|*urxvt*|*terminal*|*console*|*tilix*|*terminator*|*termius*)
+            mods="CTRL SHIFT"
+            ;;
+    esac
+
+    sleep 0.1
+    result="$(hyprctl dispatch "hl.dsp.send_shortcut({ mods = \"$mods\", key = \"V\", window = \"address:$target_addr\" })" 2>&1)" || true
+    if [[ "$result" != "ok" ]]; then
+        notify "Copiado al portapapeles" "Presiona ${mods} + V para pegar"
+    fi
+}
+
+open_menu() {
+    local selected rc target_json target_addr target_class
+    target_json="$(hyprctl activewindow -j 2>/dev/null || true)"
+    target_addr="$(jq -r '.address // empty' <<<"$target_json" 2>/dev/null || true)"
+    target_class="$(jq -r '.class // empty' <<<"$target_json" 2>/dev/null || true)"
+
+    selected="$(list_entries | run_rofi \
+        -kb-custom-1 "Ctrl+Delete" \
+        -kb-custom-2 "Ctrl+Shift+Delete")"
+    rc=$?
+
+    case "$rc" in
+        10)
+            [[ -z "$selected" ]] && return 0
+            case "$selected" in
+                "$EMPTY_MARKER"*) return 0 ;;
+                "$WIPE_MARKER"*) wipe_history; return 0 ;;
+            esac
+            printf '%s\n' "$selected" | cliphist delete
+            notify "Entrada eliminada"
+            return 0
+            ;;
+        11)
+            wipe_history
+            return 0
+            ;;
+        0) ;;
+        *) return 0 ;;
+    esac
+
+    [[ -z "$selected" ]] && return 0
+
+    case "$selected" in
+        "$EMPTY_MARKER"*) return 0 ;;
+        "$WIPE_MARKER"*) wipe_history; return 0 ;;
+    esac
+
+    paste_selection "$selected" "$target_addr" "$target_class"
+}
+
+launcher="$(tr -d '[:space:]' < "$LAUNCHER_FILE" 2>/dev/null || true)"
+
+case "${1:-}" in
+    w|--wipe)
+        wipe_history
+        exit $?
+        ;;
+    d|--delete)
+        delete_entry
+        exit 0
+        ;;
+esac
+
+if [[ "$launcher" == "walker" && -x "$HOME/.config/walker/launch.sh" ]]; then
+    exec "$HOME/.config/walker/launch.sh" -m clipboard -N -H
+fi
+
+open_menu

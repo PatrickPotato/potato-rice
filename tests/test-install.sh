@@ -147,6 +147,16 @@ else
   bad "no instaló los scripts de ML4W o perdieron el permiso de ejecución"
 fi
 
+mkdir -p "$TMP/clipstate"
+SYSTEM_CONFIGS_OS_RELEASE="$TMP/os-arch" "$INSTALL" --apply --yes --force \
+  --target "$TMP/clip" --state-dir "$TMP/clipstate" --component clipboard >/dev/null
+if [[ -x "$TMP/clip/.config/ml4w/scripts/ml4w-cliphist" ]] \
+  && [[ -f "$TMP/clip/.config/rofi/config-cliphist.rasi" ]]; then
+  ok "instala el gestor de portapapeles con permisos de ejecución"
+else
+  bad "no instaló el gestor de portapapeles o perdió el permiso de ejecución"
+fi
+
 mkdir -p "$TMP/prompt" "$TMP/promptstate"
 printf 'a\n' > "$TMP/prompt/a"; printf 'b\n' > "$TMP/prompt/b"
 printf 'shell-history\t%s\torigen\nshell-history\t%s\torigen\n' \

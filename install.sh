@@ -44,6 +44,9 @@ declare -A CMD_PACKAGE=(
   [sudo]="sudo"
   [magick]="imagemagick"
   [checkupdates]="pacman-contrib"
+  [cliphist]="cliphist"
+  [rofi]="rofi"
+  [wl-copy]="wl-clipboard"
 )
 
 usage() {
@@ -57,6 +60,7 @@ Componentes:
   librewolf-profile   user.js, userChrome.css y userContent.css
   librewolf-gtk-theme Hojas CSS del tema GTK/libadwaita
   ml4w-scripts        Wallpaper con caché de variantes y comprobador de actualizaciones
+  clipboard           Historial de portapapeles con cliphist y menú Rofi
   quickshell-ml4w     Shell, barra, tema, iconos y ajustes de ML4W
   quickshell-overview Módulo standalone modificado
   sddm-spanish        /etc/sddm.conf y tema SDDM en español (requiere --allow-system)
@@ -138,7 +142,7 @@ if ((${#COMPONENTS[@]} == 0)); then
   COMPONENTS+=(all)
 fi
 
-valid_components=(librewolf-profile librewolf-gtk-theme ml4w-scripts quickshell-ml4w quickshell-overview sddm-spanish shell-history)
+valid_components=(librewolf-profile librewolf-gtk-theme ml4w-scripts clipboard quickshell-ml4w quickshell-overview sddm-spanish shell-history)
 selected=()
 for c in "${COMPONENTS[@]}"; do
   if [[ "$c" == "all" ]]; then
@@ -213,6 +217,10 @@ check_dependencies() {
       ml4w-scripts)
         need_cmd magick
         need_cmd checkupdates ;;
+      clipboard)
+        need_cmd cliphist
+        need_cmd rofi
+        need_cmd wl-copy ;;
       quickshell-ml4w|quickshell-overview)
         need_cmd qs
         need_cmd hyprctl ;;
@@ -347,6 +355,10 @@ build_plan() {
       ml4w-scripts)
         add_plan "$c" "$REPO_DIR/configs/ml4w/scripts/ml4w-wallpaper" "$TARGET/.config/ml4w/scripts/ml4w-wallpaper" "Wallpaper con caché de variantes y blur 1080p" 0
         add_plan "$c" "$REPO_DIR/configs/ml4w/scripts/ml4w-check-system-updates" "$TARGET/.config/ml4w/scripts/ml4w-check-system-updates" "Comprobador de actualizaciones en paralelo" 0
+        ;;
+      clipboard)
+        add_plan "$c" "$REPO_DIR/configs/ml4w/scripts/ml4w-cliphist" "$TARGET/.config/ml4w/scripts/ml4w-cliphist" "Historial de portapapeles con cliphist y menú Rofi" 0
+        add_plan "$c" "$REPO_DIR/configs/rofi/config-cliphist.rasi" "$TARGET/.config/rofi/config-cliphist.rasi" "Interfaz Rofi del historial de portapapeles" 0
         ;;
       quickshell-ml4w)
         add_tree "$c" "$REPO_DIR/configs/quickshell/ml4w" "$TARGET/.config/quickshell" "Shell, barra e iconos de ML4W" 0

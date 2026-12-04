@@ -37,10 +37,11 @@ sustituye buenas prácticas, actualizaciones ni criterio al usar la red.
 ## Contenido
 
 - `configs/librewolf/`: preferencia mínima de hojas de estilo, tema `userChrome`/`userContent` adaptado y archivos GTK del tema usado.
-- `configs/ml4w/scripts/`: scripts de wallpaper con caché y comprobador de actualizaciones en paralelo.
+- `configs/ml4w/scripts/`: scripts de wallpaper, comprobador de actualizaciones y gestor de portapapeles con cliphist.
 - `configs/quickshell/ml4w/`: shell, barra de estado, temas e iconos procedentes del árbol de ML4W.
 - `configs/quickshell/overview/`: copia local modificada del módulo standalone de vista general.
 - `configs/quickshell/settings/`: paleta y ajustes de la sesión local.
+- `configs/rofi/`: paleta base e interfaz Rofi del historial de portapapeles.
 - `configs/sddm/`: configuración general y archivos del tema con textos en español.
 - `configs/shell/`: fragmentos opcionales de historial de shell.
 - `install.sh`: instalador interactivo, selectivo y con comprobaciones.
@@ -56,6 +57,7 @@ Requisitos previos:
 - Dependencias según el componente:
   - `librewolf-profile`: `librewolf`.
   - `ml4w-scripts`: `imagemagick` (comando `magick`) y `pacman-contrib` (comando `checkupdates`); `paru` o `yay` para contar actualizaciones de AUR.
+  - `clipboard`: `cliphist`, `rofi` y `wl-clipboard` (comando `wl-copy`); el pegado automático usa `hyprctl` y `jq` si están disponibles.
   - `quickshell-ml4w` y `quickshell-overview`: `quickshell` (comando `qs`) y `hyprland` (comando `hyprctl`).
   - `sddm-spanish`: `sddm`, Qt 6 (`qt6-declarative`) y `sudo` si no ejecutas como root.
   - `librewolf-gtk-theme`: GTK 4 / libadwaita; no hay una comprobación automática de versión.
@@ -83,6 +85,7 @@ no asume que exista un helper de AUR.
 ```sh
 ./install.sh --component librewolf-profile --component shell-history
 ./install.sh --component ml4w-scripts --component quickshell-ml4w
+./install.sh --component clipboard --component quickshell-ml4w
 ./install.sh --component quickshell-ml4w --component quickshell-overview
 ```
 

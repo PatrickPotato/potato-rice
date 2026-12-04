@@ -16,6 +16,7 @@ dependencias con `pacman`, y solo ocurre si tú lo confirmas o pasas
 | `librewolf-profile` | `user.js`, `chrome/userChrome.css` y `chrome/userContent.css` en el perfil de LibreWolf elegido o detectado. |
 | `librewolf-gtk-theme` | `gtk.css`, `gtk-dark.css` y `libadwaita-tweaks.css` en `~/.config/gtk-4.0` o en `--gtk-theme-dir`. |
 | `ml4w-scripts` | `ml4w-wallpaper` y `ml4w-check-system-updates` en `~/.config/ml4w/scripts/`. |
+| `clipboard` | `ml4w-cliphist` en `~/.config/ml4w/scripts/` y `config-cliphist.rasi` en `~/.config/rofi/`. No instala servicios systemd ni limpia el historial al iniciar sesión. |
 | `quickshell-ml4w` | Shell, barra, tema e iconos en `~/.config/quickshell/` y ajustes en `~/.local/share/ml4w-dotfiles-settings`. |
 | `quickshell-overview` | Módulo standalone modificado en `~/.local/share/quickshell-overview`. |
 | `sddm-spanish` | `/etc/sddm.conf` y archivos del tema en `/usr/share/sddm/themes/ml4w`. Requiere `--allow-system`. |
@@ -26,6 +27,10 @@ Puedes combinar varios componentes repitiendo `--component`.
 `ml4w-scripts` escribe en `~/.config/ml4w/scripts/`. Si `~/.config/ml4w` es un
 enlace simbólico a tus dotfiles activos, el componente modifica esos dotfiles;
 revisa el plan con `--dry-run` antes de aplicar y conserva una copia.
+
+`clipboard` escribe el gestor en `~/.config/ml4w/scripts/ml4w-cliphist` y su
+interfaz en `~/.config/rofi/config-cliphist.rasi`. No crea ni habilita unidades
+systemd: el historial se conserva y solo se vacía cuando lo pides desde el menú.
 
 ## Requisitos en un Arch Linux limpio
 
@@ -40,6 +45,7 @@ revisa el plan con `--dry-run` antes de aplicar y conserva una copia.
 |---|---|---|
 | `librewolf-profile` | `librewolf` | `librewolf` |
 | `ml4w-scripts` | `magick`, `checkupdates` | `imagemagick`, `pacman-contrib` |
+| `clipboard` | `cliphist`, `rofi`, `wl-copy` | `cliphist`, `rofi`, `wl-clipboard` |
 | `quickshell-ml4w` | `qs`, `hyprctl` | `quickshell`, `hyprland` |
 | `quickshell-overview` | `qs`, `hyprctl` | `quickshell`, `hyprland` |
 | `sddm-spanish` | `sddm`, Qt 6 (`qml6` o `pkg-config Qt6Quick`), `sudo` si no eres root | `sddm`, `qt6-declarative`, `sudo` |
@@ -73,6 +79,7 @@ Si algo falla, se detiene con un mensaje y no continúa con el siguiente archivo
 ```sh
 ./install.sh --component librewolf-profile --component shell-history
 ./install.sh --component ml4w-scripts --component quickshell-ml4w
+./install.sh --component clipboard --component quickshell-ml4w
 ./install.sh --component quickshell-ml4w --component quickshell-overview
 ```
 

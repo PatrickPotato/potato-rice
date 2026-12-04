@@ -18,7 +18,7 @@ pestañas verticales, transparencia, efecto glass y logo azul.
 
 | Componente | Procedencia | Licencia / aviso conservado |
 |---|---|---|
-| Estructura base de Hyprland, barra, QuickShell, temas y scripts | ML4W OS / dotfiles, <https://github.com/mylinuxforwork/dotfiles> (copia local v2.16) | GPL-3.0. Texto en `LICENSES/GPL-3.0.txt`. |
+| Estructura base de Hyprland, barra, QuickShell, temas y scripts (incluido el gestor de portapapeles `ml4w-cliphist`) | ML4W OS / dotfiles, <https://github.com/mylinuxforwork/dotfiles> (copia local v2.16) | GPL-3.0. Texto en `LICENSES/GPL-3.0.txt`. |
 | Tema de SDDM y archivos QML con textos en español | ML4W SDDM Theme, basado en <https://github.com/uiriansan/SilentSDDM> | GPL-3.0-or-later según `metadata.desktop`. Aviso en `LICENSES/NOTICES.md`. |
 | Tema GTK Adwaita-AMOLED y `libadwaita-tweaks.css` | <https://github.com/librerob/Adwaita-AMOLED> | GPL-3.0. Texto en `LICENSES/GPL-3.0.txt`; el clon local tenía `LICENSE` y `README.md` en el historial, no en el árbol de trabajo. |
 | Módulo de vista general de QuickShell | <https://github.com/Shanu-Kumawat/quickshell-overview> | MIT, Copyright (c) 2025-2026 Shanu Kumawat. Texto en `LICENSES/MIT-quickshell-overview.txt`. Acredita además a `end-4` / `dots-hyprland` como origen de la función extraída. Se excluyeron `README.md`, `.github/FUNDING.yml` y `assets/`. |
@@ -33,6 +33,7 @@ se presenta a sus autores originales como responsables de estos cambios:
 - `configs/quickshell/`: valores seleccionados de tema, barra de estado y vista general; paleta y ajustes de la sesión local.
 - `configs/sddm/`: selección del tema y configuración de fecha/idioma en español ya presentes en el tema instalado.
 - `configs/shell/`: fragmentos locales de historial de shell.
+- `configs/ml4w/scripts/ml4w-cliphist` y `configs/rofi/config-cliphist.rasi`: gestor de portapapeles de ML4W integrado sin el servicio que vaciaba el historial al iniciar sesión.
 
 ## Relación con ML4W
 
