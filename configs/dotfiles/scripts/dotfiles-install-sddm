@@ -1,0 +1,274 @@
+#!/usr/bin/env bash
+
+# --- 1. PRE-FLIGHT CHECKS ---
+
+if ! command -v gum &> /dev/null; then
+    echo "Error: 'gum' no está instalado. Instálalo primero."
+    exit 1
+fi
+
+# List of conflicting Display Managers to check
+CONFLICTING_DMS="gdm lightdm lxdm xdm mdm slim wdm"
+
+# --- 2. OS DETECTION (By Package Manager) ---
+
+if command -v pacman &> /dev/null; then
+    DISTRO="Arch Linux"
+    INSTALL_CMD="sudo pacman -S --noconfirm sddm qt6-svg qt6-virtualkeyboard qt6-multimedia-ffmpeg"
+    CHECK_PKG_CMD="pacman -Qi sddm"
+elif command -v dnf &> /dev/null; then
+    DISTRO="Fedora"
+    INSTALL_CMD="sudo dnf install -y sddm qt6-qtsvg qt6-qtvirtualkeyboard qt6-qtmultimedia"
+    CHECK_PKG_CMD="rpm -q sddm"
+elif command -v zypper &> /dev/null; then
+    DISTRO="openSUSE Tumbleweed"
+    INSTALL_CMD="sudo zypper install -y sddm-qt6 libQt6Svg6 qt6-virtualkeyboard qt6-virtualkeyboard-imports qt6-multimedia qt6-multimedia-imports"
+    CHECK_PKG_CMD="rpm -q sddm"
+else
+    echo "ERROR: gestor de paquetes no compatible"
+    exit 1
+fi
+
+primarycolor=$(cat ~/.config/dotfiles/colors/primary)
+onsurfacecolor=$(cat ~/.config/dotfiles/colors/onsurface)
+onprimarycolor=$(cat ~/.config/dotfiles/colors/onprimary)
+
+# --- 3. HELPER FUNCTIONS ---
+
+check_sddm_installed() {
+    $CHECK_PKG_CMD &> /dev/null
+}
+
+check_sddm_active() {
+    # Checks if a display manager is active
+    systemctl is-active --quiet display-manager
+}
+
+install_sddm() {
+    sudo -v
+    echo ":: Instalando SDDM en $DISTRO..." && bash -c "$INSTALL_CMD"
+}
+
+disable_other_dms() {
+    for dm in $CONFLICTING_DMS; do
+        # Only disable the service, DO NOT stop it.
+        # Stopping it would kill the current GUI session immediately.
+        if systemctl is-enabled --quiet "$dm" 2>/dev/null; then
+             echo ":: Desactivando gestor de pantalla en conflicto: $dm..." && sudo systemctl disable "$dm"
+        fi
+    done
+}
+
+activate_sddm() {
+    if ! sudo -v; then
+        echo "ERROR: autenticación fallida. Cancelando."
+        exit 1
+    fi
+
+    disable_other_dms
+    
+    echo ":: Habilitando el servicio SDDM..." && if sudo systemctl enable sddm; then
+        echo ":: Servicio SDDM habilitado."
+        echo ":: Reinicia el sistema para aplicar los cambios."
+    else
+        echo "ERROR: no se pudo habilitar el servicio systemd de SDDM."
+        exit 1
+    fi
+}
+
+deactivate_sddm() {
+    if ! sudo -v; then exit 1; fi
+    echo ":: Desactivando SDDM..." && sudo systemctl disable sddm
+    echo ":: SDDM ha sido desactivado. Ahora no tienes un gestor de pantalla activo."
+}
+
+find_theme_dir() {
+    local candidate
+    for candidate in \
+        "$HOME/.cache/dotfiles-installer/src/configs/sddm/dotfiles" \
+        "$HOME/Public/System-Configs/configs/sddm/dotfiles" \
+        "$(dirname "$(readlink -f "$0")")/../../sddm/dotfiles"; do
+        if [[ -d "$candidate" && -f "$candidate/Main.qml" ]]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+install_theme() {
+    local theme_src
+    echo ":: Iniciando la instalación del tema SDDM incluido..."
+
+    if ! theme_src="$(find_theme_dir)"; then
+        echo "ERROR: No se encontró el tema SDDM incluido."
+        echo "Ejecuta desde el repositorio: ./install.sh --component sddm-spanish --allow-system"
+        return 1
+    fi
+
+    echo ":: Copiando el tema a la carpeta de SDDM..."
+    sudo mkdir -p /usr/share/sddm/themes/dotfiles
+    sudo cp -rf "$theme_src/." /usr/share/sddm/themes/dotfiles/
+
+    apply_theme
+
+    echo ":: Tema SDDM instalado correctamente"
+}
+
+apply_theme () {
+    echo ":: Activando el tema en /etc/sddm.conf..."
+    if [[ -f /etc/sddm.conf ]]; then
+        sudo cp -f /etc/sddm.conf /etc/sddm.conf.bak
+        echo ":: Copia de la configuración de SDDM guardada en /etc/sddm.conf.bak"
+
+        if grep -Pzq '\[Theme\]\nCurrent=' /etc/sddm.conf; then
+            sudo sed -i '/^\[Theme\]$/{N;s/\(Current=\).*/\1dotfiles/;}' /etc/sddm.conf
+        else
+            echo -e "\n[Theme]\nCurrent=dotfiles" | sudo tee -a /etc/sddm.conf
+        fi
+
+        if ! grep -Pzq 'InputMethod=qtvirtualkeyboard' /etc/sddm.conf; then
+            echo -e "\n[General]\nInputMethod=qtvirtualkeyboard" | sudo tee -a /etc/sddm.conf
+        fi
+
+        # "InputMethod" was supposed to automatically set "QT_IM_MODULE", but it doesn't, so we manually export it.
+        if ! grep -Pzq 'GreeterEnvironment=QML2_IMPORT_PATH=/usr/share/sddm/themes/dotfiles/components/,QT_IM_MODULE=qtvirtualkeyboard' /etc/sddm.conf; then
+            echo -e "\n[General]\nGreeterEnvironment=QML2_IMPORT_PATH=/usr/share/sddm/themes/dotfiles/components/,QT_IM_MODULE=qtvirtualkeyboard" | sudo tee -a /etc/sddm.conf
+        fi
+    else
+        echo -e "[Theme]\nCurrent=dotfiles" | sudo tee -a /etc/sddm.conf
+        echo -e "\n[General]\nInputMethod=qtvirtualkeyboard" | sudo tee -a /etc/sddm.conf
+        echo -e "GreeterEnvironment=QML2_IMPORT_PATH=/usr/share/sddm/themes/dotfiles/components/,QT_IM_MODULE=qtvirtualkeyboard" | sudo tee -a /etc/sddm.conf
+    fi
+}
+
+copy_wallpaper_to_sddm() {
+    echo ":: Copiando el fondo actual al tema SDDM..."
+
+    if ! command -v convert &> /dev/null; then
+        echo "ERROR: 'imagemagick' (comando convert) no está instalado. Instálalo para usar esta función."
+        return 1
+    fi
+
+    # Read the actual wallpaper path from the file
+    WALLPAPER_PATH_FILE="$HOME/.cache/dotfiles/current_wallpaper"
+    if [ ! -f "$WALLPAPER_PATH_FILE" ]; then
+        echo "ERROR: no se encontró el archivo de ruta del fondo en '$WALLPAPER_PATH_FILE'."
+        return 1
+    fi
+    SOURCE_WALLPAPER=$(cat "$WALLPAPER_PATH_FILE")
+
+    if [ ! -f "$SOURCE_WALLPAPER" ]; then
+        echo "ERROR: no se encontró el fondo en '$SOURCE_WALLPAPER' (leído de '$WALLPAPER_PATH_FILE')."
+        return 1
+    fi
+
+    DEST_WALLPAPER="/usr/share/sddm/themes/dotfiles/backgrounds/default.jpg"
+
+    # Determine file type and convert if necessary
+    MIME_TYPE=$(file --mime-type -b "$SOURCE_WALLPAPER")
+    TEMP_JPG="/tmp/current_wallpaper_sddm.jpg" # Changed temp file name to avoid conflict
+
+    if [[ "$MIME_TYPE" == "image/jpeg" ]]; then
+        cp "$SOURCE_WALLPAPER" "$TEMP_JPG"
+        echo ":: El fondo ya es JPEG. Copiando directamente."
+    elif [[ "$MIME_TYPE" == "image/png" ]]; then
+        echo ":: Convirtiendo el fondo PNG a JPEG..." && convert "$SOURCE_WALLPAPER" "$TEMP_JPG"
+        if [ $? -ne 0 ]; then
+            echo "ERROR: no se pudo convertir el fondo a JPEG."
+            rm -f "$TEMP_JPG"
+            return 1
+        fi
+        echo ":: Fondo convertido a JPEG."
+    else
+        echo "ERROR: formato de fondo no compatible ($MIME_TYPE). Solo se admiten JPEG y PNG."
+        return 1
+    fi
+
+    # Copy to SDDM theme directory
+    echo ":: Copiando el fondo al tema SDDM..." && sudo cp "$TEMP_JPG" "$DEST_WALLPAPER"
+    if [ $? -ne 0 ]; then
+        echo "ERROR: no se pudo copiar el fondo al tema SDDM."
+        rm -f "$TEMP_JPG"
+        return 1
+    fi
+    echo ":: Fondo copiado correctamente al tema SDDM."
+    rm -f "$TEMP_JPG"
+    return 0
+}
+
+# --- 4. MAIN LOGIC ---
+
+clear
+figlet -f smslant "Tema SDDM"
+
+# STATE 1: SDDM Not Installed
+if ! check_sddm_installed; then
+    echo ":: Estado: SDDM NO está instalado."
+    echo
+    if gum confirm --selected.background=$primarycolor --selected.foreground=$onprimarycolor --prompt.foreground=$onsurfacecolor "¿Quieres instalar SDDM?"; then
+        install_sddm
+        
+        if check_sddm_installed; then
+            echo ":: ¡SDDM instalado correctamente!"
+            
+            if gum confirm --selected.background=$primarycolor --selected.foreground=$onprimarycolor --prompt.foreground=$onsurfacecolor "¿Quieres activar SDDM ahora?"; then
+                activate_sddm
+                echo ":: SDDM activado."
+            fi
+            
+            if gum confirm --selected.background=$primarycolor --selected.foreground=$onprimarycolor --prompt.foreground=$onsurfacecolor "¿Instalar el tema SDDM incluido?"; then
+                install_theme
+            fi
+        else
+            echo "ERROR: la instalación falló."
+            exit 1
+        fi
+    else
+        echo ":: Instalación cancelada."
+        exit 0
+    fi
+
+# STATE 2: Installed but Not Active
+elif ! check_sddm_active; then
+    echo ":: SDDM está instalado pero NO está activo."
+    echo
+    if gum confirm --selected.background=$primarycolor --selected.foreground=$onprimarycolor --prompt.foreground=$onsurfacecolor "¿Quieres activar SDDM?"; then
+        activate_sddm
+        echo ":: SDDM activado."
+    fi
+    
+    if gum confirm --selected.background=$primarycolor --selected.foreground=$onprimarycolor --prompt.foreground=$onsurfacecolor "¿Instalar el tema SDDM incluido?"; then
+        install_theme
+    fi
+
+# STATE 3: Installed and Active
+else
+    echo ":: SDDM está instalado y activo."
+    echo
+    # Using gum choose for multiple options in this state
+    ACTION=$(gum choose --selected.background=$primarycolor --selected.foreground=$onprimarycolor "Instalar tema SDDM" "Copiar fondo a SDDM" "Desactivar SDDM" "Salir")
+    
+    case $ACTION in
+        "Instalar tema SDDM")
+            install_theme
+            ;;
+        "Copiar fondo a SDDM")
+            copy_wallpaper_to_sddm
+            ;;
+        "Desactivar SDDM")
+            if gum confirm --selected.background=$primarycolor --selected.foreground=$onprimarycolor --prompt.foreground=$onsurfacecolor "¿Seguro que quieres desactivar SDDM?"; then
+                deactivate_sddm
+            fi
+            ;;
+        "Salir")
+            echo "Saliendo."
+            exit 0
+            ;;
+    esac
+fi
+
+# Finishing
+echo
+echo ":: ¡Instalación completa! Pulsa [ENTER] para cerrar."
+read

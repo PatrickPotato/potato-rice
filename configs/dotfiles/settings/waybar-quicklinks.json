@@ -1,0 +1,69 @@
+/*
+Define aquí tus enlaces rápidos para la barra de estado.
+Puedes usar iconos de https://fontawesome.com/search?ic=free
+Puedes recargar Waybar con SUPER + SHIFT + B
+*/
+{
+    "custom/quicklink_browser": {
+        "format": "",
+        "on-click": "~/.config/dotfiles/settings/browser.sh",
+        "tooltip-format": "Abrir el navegador"
+    },
+    "custom/quicklink_filemanager": {
+        "format": "",
+        "on-click": "~/.config/dotfiles/settings/filemanager",
+        "tooltip-format": "Abrir el gestor de archivos"
+    },
+    "custom/quicklink_email": {
+        "format": "",
+        "on-click": "~/.config/dotfiles/settings/email",
+        "tooltip-format": "Abrir el cliente de correo"
+    },
+    "custom/quicklink_chromium": {
+        "format": "",
+        "on-click": "chromium",
+        "tooltip-format": "Abrir Chromium"
+    },
+    "custom/quicklink_edge": {
+        "format": "",
+        "on-click": "edge",
+        "tooltip-format": "Abrir Edge"
+    },
+    "custom/quicklink_firefox": {
+        "format": "",
+        "on-click": "firefox",
+        "tooltip-format": "Abrir Firefox"
+    },
+    "custom/quicklink_thunderbird": {
+        "format": "",
+        "on-click": "thunderbird",
+        "tooltip-format": "Abrir Thunderbird"
+    },
+    "custom/quicklink_calculator": {
+        "format": "",
+        "on-click": "~/.config/dotfiles/settings/calculator.sh",
+        "tooltip-format": "Abrir la calculadora"
+    },
+/*
+No elimines quicklinkempty
+*/
+    "custom/quicklinkempty": {
+    },
+/*
+Añade tus enlaces rápidos en el orden que quieras a la barra de estado
+*/
+    "group/quicklinks": {
+        "orientation": "horizontal",
+        "modules": [
+
+            "custom/quicklink_browser",
+            "custom/quicklink_email",
+            "custom/quicklink_filemanager",
+
+/*
+No elimines quicklinkempty
+*/
+            "custom/quicklinkempty"
+        ]
+    }
+}

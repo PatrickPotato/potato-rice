@@ -1,0 +1,9 @@
+#!/bin/bash
+sleep 1
+if [ -f /var/lib/pacman/db.lck ]; then
+    sudo rm /var/lib/pacman/db.lck
+    echo ":: Desbloqueo completado"
+else
+    echo ":: La base de datos de pacman no está bloqueada"
+fi
+sleep 3

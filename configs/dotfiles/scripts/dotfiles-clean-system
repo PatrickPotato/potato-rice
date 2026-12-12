@@ -1,0 +1,670 @@
+#!/usr/bin/env bash
+# ============================================================================
+# dotfiles-clean-system — Asistente de limpieza para Arch Linux y derivados
+# ============================================================================
+#
+# Objetivo (igual que la versión original):
+#   Liberar espacio en disco eliminando datos reciclables del sistema:
+#     - temporales de descarga de pacman (download-*)
+#     - paquetes en caché de pacman (versiones antiguas / ya no instalados)
+#     - paquetes huérfanos
+#     - registros antiguos de systemd (journal)
+#     - runtimes/dependencias de Flatpak sin uso
+#     - caché de paru (AUR)
+#
+# Novedades de esta versión (sin cambiar el propósito):
+#   - Interfaz gráfica de texto con whiptail o dialog (si están disponibles).
+#   - Modo de texto clásico si no hay terminal interactiva (--no-tui).
+#   - Selección de tareas, rutas y opciones desde menús.
+#   - Modo simulación --dry-run: muestra lo que haría sin borrar nada.
+#   - Confirmación previa antes de ejecutar tareas destructivas.
+#   - Manejo de errores por tarea: un fallo no aborta el resto.
+#   - Validación de rutas, números y argumentos.
+#   - Comprobación de gestor de paquetes activo para TODAS las tareas de paquetes.
+#
+# USO:
+#   ./dotfiles-clean-system                 # abre el menú (si hay terminal y whiptail/dialog)
+#   ./dotfiles-clean-system --dry-run       # simula, no borra nada
+#   ./dotfiles-clean-system --yes           # sin confirmaciones (uso desatendido)
+#   ./dotfiles-clean-system --no-tui        # sin menús, ejecuta todo (comportamiento original)
+#   ./dotfiles-clean-system --tasks journal,flatpak
+#   ./dotfiles-clean-system --list
+#
+# OPCIONES:
+#   -h, --help                 Muestra esta ayuda y sale.
+#   -n, --dry-run              Simula las acciones; no modifica nada.
+#   -y, --yes                  No pide confirmación (cuidado: borra de verdad).
+#       --no-tui               Fuerza el modo de texto, sin menús.
+#       --tui                  Fuerza el uso de menús (error si no es posible).
+#       --tasks LISTA          Tareas separadas por comas (ver --list).
+#       --keep-versions N      Versiones de cada paquete instalado a conservar.
+#       --journal-days N       Días de registros de systemd a conservar.
+#       --pacman-cache DIR     Directorio de caché de pacman a limpiar.
+#       --list                 Lista las tareas disponibles y sale.
+#
+# NOTA: No ejecutar como root. El script usa sudo cuando hace falta.
+# ============================================================================
+
+set -Eeuo pipefail
+
+# ----------------------------------------------------------------------------
+# Valores por defecto (se pueden cambiar por menú o por argumentos)
+# ----------------------------------------------------------------------------
+KEEP_PACKAGE_VERSIONS=2
+JOURNAL_KEEP_DAYS=14
+PACMAN_CACHE_DIR="/var/cache/pacman/pkg"
+
+DRY_RUN=false
+ASSUME_YES=false
+USE_TUI="auto"          # auto | si | no | whiptail | dialog
+TUI_BACKEND=""          # se rellena en detectar_tui
+MOSTRAR_AYUDA=false
+LISTAR=false
+
+declare -a TAREAS_SELECCIONADAS=()
+
+# ----------------------------------------------------------------------------
+# Registro de tareas disponibles (id -> descripción / función)
+# ----------------------------------------------------------------------------
+TASK_IDS=(temporales cache_pacman huerfanos journal flatpak paru)
+
+declare -A TASK_DESC=(
+    [temporales]="Borrar descargas temporales de pacman (download-*)"
+    [cache_pacman]="Limpiar caché de pacman y conservar N versiones"
+    [huerfanos]="Eliminar paquetes huérfanos"
+    [journal]="Reducir registros de systemd a N días"
+    [flatpak]="Quitar runtimes/dependencias Flatpak sin uso"
+    [paru]="Limpiar la caché de paru"
+)
+
+declare -A TASK_FN=(
+    [temporales]=tarea_temporales
+    [cache_pacman]=tarea_cache_pacman
+    [huerfanos]=tarea_huerfanos
+    [journal]=tarea_journal
+    [flatpak]=tarea_flatpak
+    [paru]=tarea_paru
+)
+
+# ============================================================================
+# Mensajes y utilidades
+# ============================================================================
+msg_info()  { printf '==> %s\n' "$*"; }
+msg_warn()  { printf 'AVISO: %s\n' "$*" >&2; }
+msg_error() { printf 'ERROR: %s\n' "$*" >&2; }
+
+trap 'msg_error "Fallo inesperado en la línea $LINENO."' ERR
+
+# Ejecuta un comando o lo simula en modo --dry-run.
+# Uso: ejecutar "descripción" comando arg1 arg2 ...
+ejecutar() {
+    local descripcion="$1"; shift
+    if $DRY_RUN; then
+        printf '   [dry-run] %s\n' "$descripcion"
+        printf '   [dry-run] comando:'
+        printf ' %q' "$@"
+        printf '\n'
+        return 0
+    fi
+    "$@"
+}
+
+# Comprueba que existan los comandos indicados.
+requiere_cmd() {
+    local cmd
+    for cmd in "$@"; do
+        if ! command -v "$cmd" >/dev/null 2>&1; then
+            msg_error "Falta el comando requerido: $cmd"
+            return 1
+        fi
+    done
+    return 0
+}
+
+# Devuelve 0 si hay un gestor de paquetes en ejecución.
+hay_gestor_paquetes_activo() {
+    local proceso
+    for proceso in pacman paru yay pikaur trizen; do
+        if pgrep -x "$proceso" >/dev/null 2>&1; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Devuelve 0 (y avisa) si las operaciones de paquetes deben omitirse.
+paquetes_bloqueados() {
+    if hay_gestor_paquetes_activo; then
+        msg_warn "Hay un gestor de paquetes en ejecución; se omite esta tarea."
+        msg_warn "Cierra la actualización o instalación y vuelve a ejecutar el script."
+        return 0
+    fi
+    return 1
+}
+
+# ============================================================================
+# Interfaz de texto (whiptail / dialog)
+# ============================================================================
+tui_cmd() {
+    case "$TUI_BACKEND" in
+        whiptail) whiptail "$@" ;;
+        dialog)   dialog   "$@" ;;
+        *)        return 127 ;;
+    esac
+}
+
+# Detecta el backend de interfaz disponible según la preferencia del usuario.
+detectar_tui() {
+    TUI_BACKEND=""
+
+    if [[ "$USE_TUI" == "no" ]]; then
+        return 0
+    fi
+
+    # Los diálogos necesitan una terminal interactiva.
+    if [[ ! -t 0 || ! -t 1 ]]; then
+        if [[ "$USE_TUI" == "si" ]]; then
+            msg_error "No hay terminal interactiva; --tui no es posible aquí."
+            exit 1
+        fi
+        return 0
+    fi
+
+    case "$USE_TUI" in
+        whiptail) TUI_BACKEND="whiptail" ;;
+        dialog)   TUI_BACKEND="dialog" ;;
+        auto|si)
+            if command -v whiptail >/dev/null 2>&1; then
+                TUI_BACKEND="whiptail"
+            elif command -v dialog >/dev/null 2>&1; then
+                TUI_BACKEND="dialog"
+            fi
+            ;;
+    esac
+
+    if [[ -z "$TUI_BACKEND" && "$USE_TUI" == "si" ]]; then
+        msg_error "No se encontró whiptail ni dialog para la interfaz gráfica."
+        exit 1
+    fi
+}
+
+tui_menu() {
+    local titulo="$1" texto="$2"; shift 2
+    local salida
+    salida=$(tui_cmd --title "$titulo" --menu "$texto" 20 78 10 "$@" 3>&1 1>&2 2>&3) || return 1
+    printf '%s\n' "$salida"
+}
+
+tui_checklist() {
+    local titulo="$1" texto="$2"; shift 2
+    local salida
+    salida=$(tui_cmd --title "$titulo" --checklist "$texto" 22 78 12 "$@" 3>&1 1>&2 2>&3) || return 1
+    printf '%s\n' "$salida"
+}
+
+tui_inputbox() {
+    local titulo="$1" texto="$2" defecto="$3"
+    local salida
+    salida=$(tui_cmd --title "$titulo" --inputbox "$texto" 12 70 "$defecto" 3>&1 1>&2 2>&3) || return 1
+    printf '%s\n' "$salida"
+}
+
+tui_yesno() {
+    local titulo="$1" texto="$2"
+    tui_cmd --title "$titulo" --yesno "$texto" 20 78
+}
+
+tui_msgbox() {
+    local titulo="$1" texto="$2"
+    tui_cmd --title "$titulo" --msgbox "$texto" 20 78
+}
+
+# ============================================================================
+# Tareas de limpieza
+# ============================================================================
+
+tarea_temporales() {
+    msg_info "Comprobando archivos temporales de descarga..."
+
+    requiere_cmd sudo pgrep || return 1
+
+    if [[ ! -d "$PACMAN_CACHE_DIR" ]]; then
+        msg_warn "No existe el directorio '$PACMAN_CACHE_DIR'; se omite."
+        return 0
+    fi
+
+    if paquetes_bloqueados; then
+        return 0
+    fi
+
+    ejecutar "Eliminar descargas temporales en $PACMAN_CACHE_DIR" \
+        sudo find "$PACMAN_CACHE_DIR" -maxdepth 1 -name 'download-*' -exec rm -rf -- {} + \
+        || return 1
+
+    msg_info "Temporales de descarga eliminados, si los había."
+}
+
+tarea_cache_pacman() {
+    requiere_cmd sudo paccache pgrep || return 1
+
+    if [[ ! -d "$PACMAN_CACHE_DIR" ]]; then
+        msg_warn "No existe el directorio '$PACMAN_CACHE_DIR'; se omite."
+        return 0
+    fi
+
+    if paquetes_bloqueados; then
+        return 0
+    fi
+
+    msg_info "Limpiando paquetes descargados que ya no están instalados..."
+    ejecutar "paccache -ruk0 en $PACMAN_CACHE_DIR" \
+        sudo paccache -ruk0 -c "$PACMAN_CACHE_DIR" \
+        || return 1
+
+    msg_info "Conservando las últimas ${KEEP_PACKAGE_VERSIONS} versiones de cada paquete..."
+    ejecutar "paccache -rk${KEEP_PACKAGE_VERSIONS} en $PACMAN_CACHE_DIR" \
+        sudo paccache -rk"$KEEP_PACKAGE_VERSIONS" -c "$PACMAN_CACHE_DIR" \
+        || return 1
+}
+
+tarea_huerfanos() {
+    requiere_cmd sudo pacman pgrep || return 1
+
+    msg_info "Buscando paquetes huérfanos..."
+    local -a orphans=()
+
+    mapfile -t orphans < <(pacman -Qtdq 2>/dev/null || true)
+
+    if ((${#orphans[@]} == 0)); then
+        msg_info "No hay paquetes huérfanos."
+        return 0
+    fi
+
+    printf '%s\n' "${orphans[@]}"
+
+    if paquetes_bloqueados; then
+        return 0
+    fi
+
+    if $DRY_RUN; then
+        ejecutar "Desinstalar paquetes huérfanos" \
+            sudo pacman -Rns -- "${orphans[@]}"
+        return 0
+    fi
+
+    msg_info "Pacman te pedirá confirmación antes de desinstalarlos."
+    if $ASSUME_YES; then
+        sudo pacman -Rns --noconfirm -- "${orphans[@]}" || return 1
+    else
+        sudo pacman -Rns -- "${orphans[@]}" || return 1
+    fi
+}
+
+tarea_journal() {
+    requiere_cmd sudo journalctl || return 1
+
+    msg_info "Reduciendo los registros de systemd a los últimos ${JOURNAL_KEEP_DAYS} días..."
+    ejecutar "journalctl --vacuum-time=${JOURNAL_KEEP_DAYS}d" \
+        sudo journalctl --vacuum-time="${JOURNAL_KEEP_DAYS}d" \
+        || return 1
+}
+
+tarea_flatpak() {
+    if ! command -v flatpak >/dev/null 2>&1; then
+        msg_info "Flatpak no está instalado; se omite."
+        return 0
+    fi
+
+    msg_info "Quitando runtimes y dependencias de Flatpak que ya no se usan..."
+    if $DRY_RUN; then
+        ejecutar "flatpak remove --unused" flatpak remove --unused || return 1
+    elif $ASSUME_YES; then
+        flatpak remove --unused --assumeyes || return 1
+    else
+        flatpak remove --unused || return 1
+    fi
+}
+
+tarea_paru() {
+    if ! command -v paru >/dev/null 2>&1; then
+        msg_info "paru no está instalado; se omite la limpieza de su caché."
+        return 0
+    fi
+
+    requiere_cmd pgrep || return 1
+
+    if paquetes_bloqueados; then
+        return 0
+    fi
+
+    msg_info "Limpiando la caché de paru..."
+    if $DRY_RUN; then
+        ejecutar "paru -Sc --noconfirm" paru -Sc || return 1
+    elif $ASSUME_YES; then
+        paru -Sc --noconfirm || return 1
+    else
+        paru -Sc --noconfirm || return 1
+    fi
+}
+
+# ============================================================================
+# Selección de tareas y opciones (interfaz gráfica)
+# ============================================================================
+menu_principal() {
+    while true; do
+        local opcion
+        opcion=$(tui_menu "Limpieza del sistema" "Selecciona una opción:" \
+            "1" "Ejecutar limpieza completa (todas las tareas)" \
+            "2" "Seleccionar tareas a ejecutar" \
+            "3" "Configurar opciones (versiones, días, ruta)" \
+            "4" "Mostrar ayuda" \
+            "5" "Salir") || return 0
+
+        case "$opcion" in
+            1)
+                TAREAS_SELECCIONADAS=("${TASK_IDS[@]}")
+                return 0
+                ;;
+            2)
+                seleccionar_tareas_tui || continue
+                return 0
+                ;;
+            3)
+                configurar_opciones_tui
+                ;;
+            4)
+                mostrar_ayuda_tui
+                ;;
+            5)
+                msg_info "Saliendo sin cambios."
+                exit 0
+                ;;
+        esac
+    done
+}
+
+seleccionar_tareas_tui() {
+    local -a args=()
+    local id estado
+
+    # Si aún no hay selección, se parte de todas las tareas marcadas.
+    if ((${#TAREAS_SELECCIONADAS[@]} == 0)); then
+        TAREAS_SELECCIONADAS=("${TASK_IDS[@]}")
+    fi
+
+    for id in "${TASK_IDS[@]}"; do
+        estado="ON"
+        [[ " ${TAREAS_SELECCIONADAS[*]} " == *" $id "* ]] || estado="OFF"
+        args+=("$id" "${TASK_DESC[$id]}" "$estado")
+    done
+
+    local salida
+    salida=$(tui_checklist "Tareas de limpieza" \
+        "Marca con ESPACIO las tareas a ejecutar y pulsa Aceptar:" "${args[@]}") || return 1
+
+    TAREAS_SELECCIONADAS=()
+    if [[ -n "$salida" ]]; then
+        # whiptail/dialog devuelven las etiquetas separadas por espacios.
+        read -r -a TAREAS_SELECCIONADAS <<< "$salida"
+    fi
+    return 0
+}
+
+configurar_opciones_tui() {
+    local valor
+
+    if valor=$(tui_inputbox "Versiones a conservar" \
+        "Número de versiones de cada paquete instalado a conservar:" \
+        "$KEEP_PACKAGE_VERSIONS"); then
+        if [[ "$valor" =~ ^[0-9]+$ ]]; then
+            KEEP_PACKAGE_VERSIONS="$valor"
+        else
+            tui_msgbox "Valor no válido" "Debe ser un número entero. No se cambió."
+        fi
+    fi
+
+    if valor=$(tui_inputbox "Días de registros" \
+        "Días de registros de systemd (journal) a conservar:" \
+        "$JOURNAL_KEEP_DAYS"); then
+        if [[ "$valor" =~ ^[0-9]+$ ]]; then
+            JOURNAL_KEEP_DAYS="$valor"
+        else
+            tui_msgbox "Valor no válido" "Debe ser un número entero. No se cambió."
+        fi
+    fi
+
+    if valor=$(tui_inputbox "Directorio de caché de pacman" \
+        "Ruta del directorio de caché de paquetes:" \
+        "$PACMAN_CACHE_DIR"); then
+        if [[ -n "$valor" ]]; then
+            PACMAN_CACHE_DIR="$valor"
+        fi
+    fi
+}
+
+mostrar_ayuda_tui() {
+    tui_msgbox "Ayuda" \
+"dotfiles-clean-system libera espacio eliminando datos reciclables.
+
+Tareas disponibles:
+  - temporales:   descargas temporales de pacman (download-*)
+  - cache_pacman: caché de paquetes de pacman
+  - huerfanos:    paquetes huérfanos
+  - journal:      registros antiguos de systemd
+  - flatpak:      runtimes/dependencias Flatpak sin uso
+  - paru:         caché de compilación de paru
+
+Opciones actuales:
+  Versiones a conservar : $KEEP_PACKAGE_VERSIONS
+  Días de journal       : $JOURNAL_KEEP_DAYS
+  Caché de pacman       : $PACMAN_CACHE_DIR
+
+Para simular sin borrar nada usa:  ./dotfiles-clean-system --dry-run"
+}
+
+# ============================================================================
+# Argumentos, validación y ejecución
+# ============================================================================
+uso() {
+    # Imprime únicamente el bloque de comentarios inicial (la cabecera).
+    awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
+}
+
+listar_tareas() {
+    printf 'Tareas disponibles:\n'
+    local id
+    for id in "${TASK_IDS[@]}"; do
+        printf '  %-13s %s\n' "$id" "${TASK_DESC[$id]}"
+    done
+}
+
+parsear_tareas() {
+    local lista="$1" id
+    local -a partes=()
+    IFS=',' read -r -a partes <<< "$lista"
+    for id in "${partes[@]}"; do
+        id="${id//[[:space:]]/}"
+        [[ -z "$id" ]] && continue
+        if [[ -z "${TASK_FN[$id]:-}" ]]; then
+            msg_error "Tarea desconocida: '$id'. Usa --list para ver las válidas."
+            return 1
+        fi
+        TAREAS_SELECCIONADAS+=("$id")
+    done
+    return 0
+}
+
+parsear_argumentos() {
+    while (($# > 0)); do
+        case "$1" in
+            -h|--help) MOSTRAR_AYUDA=true; shift ;;
+            -n|--dry-run) DRY_RUN=true; shift ;;
+            -y|--yes) ASSUME_YES=true; shift ;;
+            --no-tui) USE_TUI="no"; shift ;;
+            --tui) USE_TUI="si"; shift ;;
+            --list) LISTAR=true; shift ;;
+            --tasks)
+                [[ $# -ge 2 ]] || { msg_error "--tasks requiere una lista."; exit 2; }
+                parsear_tareas "$2" || exit 2
+                shift 2
+                ;;
+            --keep-versions)
+                [[ $# -ge 2 ]] || { msg_error "--keep-versions requiere un número."; exit 2; }
+                KEEP_PACKAGE_VERSIONS="$2"; shift 2
+                ;;
+            --journal-days)
+                [[ $# -ge 2 ]] || { msg_error "--journal-days requiere un número."; exit 2; }
+                JOURNAL_KEEP_DAYS="$2"; shift 2
+                ;;
+            --pacman-cache)
+                [[ $# -ge 2 ]] || { msg_error "--pacman-cache requiere una ruta."; exit 2; }
+                PACMAN_CACHE_DIR="$2"; shift 2
+                ;;
+            *)
+                msg_error "Opción desconocida: $1"
+                echo "Usa --help para ver las opciones." >&2
+                exit 2
+                ;;
+        esac
+    done
+}
+
+validar_entorno() {
+    if ((EUID == 0)); then
+        msg_error "No ejecutes este script directamente como root."
+        msg_error "Lánzalo como usuario normal; usará sudo cuando sea necesario."
+        exit 1
+    fi
+
+    if [[ ! "$KEEP_PACKAGE_VERSIONS" =~ ^[0-9]+$ ]]; then
+        msg_error "--keep-versions debe ser un número entero."
+        exit 2
+    fi
+
+    if [[ ! "$JOURNAL_KEEP_DAYS" =~ ^[0-9]+$ ]]; then
+        msg_error "--journal-days debe ser un número entero."
+        exit 2
+    fi
+
+    if [[ -z "$PACMAN_CACHE_DIR" ]]; then
+        msg_error "--pacman-cache no puede estar vacío."
+        exit 2
+    fi
+
+    if [[ "$PACMAN_CACHE_DIR" != /* ]]; then
+        msg_warn "La ruta de caché no es absoluta: '$PACMAN_CACHE_DIR'."
+    fi
+
+    if ! $DRY_RUN && [[ ! -d "$PACMAN_CACHE_DIR" ]]; then
+        msg_warn "El directorio de caché no existe: '$PACMAN_CACHE_DIR'."
+    fi
+
+    requiere_cmd sudo || exit 1
+}
+
+preparar_sudo() {
+    if $DRY_RUN; then
+        return 0
+    fi
+    msg_info "Se solicitarán privilegios de administrador (sudo)."
+    if ! sudo -v; then
+        msg_error "No se pudieron obtener privilegios con sudo."
+        exit 1
+    fi
+}
+
+confirmar_ejecucion() {
+    if $DRY_RUN || $ASSUME_YES; then
+        return 0
+    fi
+
+    local id lista=""
+    for id in "${TAREAS_SELECCIONADAS[@]}"; do
+        lista+="  - ${TASK_DESC[$id]}"$'\n'
+    done
+
+    local texto="Se ejecutarán las siguientes tareas:"$'\n\n'"$lista"$'\n'"¿Quieres continuar?"
+
+    if [[ -n "$TUI_BACKEND" ]]; then
+        tui_yesno "Confirmar limpieza" "$texto"
+        return $?
+    fi
+
+    printf '%s\n' "$texto"
+    local respuesta
+    read -rp "¿Continuar? [s/N] " respuesta
+    [[ "$respuesta" =~ ^[SsYy] ]]
+}
+
+ejecutar_tareas() {
+    local id total=0 correctas=0 fallidas=0
+    for id in "${TAREAS_SELECCIONADAS[@]}"; do
+        total=$((total + 1))
+        printf '\n──── %s ────\n' "${TASK_DESC[$id]}"
+        if "${TASK_FN[$id]}"; then
+            correctas=$((correctas + 1))
+        else
+            msg_error "La tarea '$id' falló."
+            fallidas=$((fallidas + 1))
+        fi
+    done
+
+    printf '\n════ Resumen ════\n'
+    printf '  Tareas ejecutadas : %d\n' "$total"
+    printf '  Correctas         : %d\n' "$correctas"
+    printf '  Fallidas          : %d\n' "$fallidas"
+    if $DRY_RUN; then
+        printf '  Modo              : simulación (--dry-run), no se borró nada\n'
+    fi
+    printf '═════════════════\n'
+
+    (($fallidas == 0))
+}
+
+main() {
+    parsear_argumentos "$@"
+
+    if $MOSTRAR_AYUDA; then
+        uso
+        exit 0
+    fi
+
+    if $LISTAR; then
+        listar_tareas
+        exit 0
+    fi
+
+    validar_entorno
+    detectar_tui
+
+    # Si el usuario no eligió tareas por argumento, decidir cómo hacerlo.
+    if ((${#TAREAS_SELECCIONADAS[@]} == 0)); then
+        if [[ -n "$TUI_BACKEND" ]]; then
+            menu_principal
+        else
+            # Comportamiento original: ejecutar todas las tareas.
+            TAREAS_SELECCIONADAS=("${TASK_IDS[@]}")
+        fi
+    fi
+
+    if ((${#TAREAS_SELECCIONADAS[@]} == 0)); then
+        msg_info "No se seleccionó ninguna tarea."
+        exit 0
+    fi
+
+    if ! confirmar_ejecucion; then
+        msg_info "Operación cancelada por el usuario."
+        exit 0
+    fi
+
+    preparar_sudo
+
+    if ejecutar_tareas; then
+        msg_info "Limpieza terminada."
+    else
+        msg_warn "Limpieza terminada con errores; revisa los mensajes anteriores."
+        exit 1
+    fi
+}
+
+main "$@"

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+dotfiles_id=""
+# State file written by the external ML4W OS / dotfiles installer (GPL-3.0).
+# The location is owned by the installer; see CREDITS.md.
+ACTIVE_JSON="$HOME/.config/ml4w-dotfiles-installer/active.json"
+if [ -f $ACTIVE_JSON ]; then
+    dotfiles_id=$(jq -r '.active' $ACTIVE_JSON)
+fi
+echo $dotfiles_id

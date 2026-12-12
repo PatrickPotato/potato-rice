@@ -1,143 +1,137 @@
 # System Configs
 
-Configuraciones personales de escritorio organizadas para publicarse de forma
-selectiva y reinstallarse con un instalador revisable. El repositorio está
-pensado para contener **solo archivos de configuración revisados**, sin datos de
-cuentas, sesiones, credenciales ni rutas personales.
+Configuraciones personales de escritorio para **Arch Linux + Hyprland + Quickshell**,
+organizadas para publicarse de forma selectiva y reinstalarse con un instalador
+revisable. El repositorio contiene **solo archivos de configuración revisados**:
+no incluye cuentas, sesiones, credenciales, historiales ni rutas personales.
 
-## Estado y procedencia
+## Origen e independencia
 
-La estructura actual se basa parcialmente en **ML4W** y **ML4W OS**: el árbol
-instalado corresponde a los dotfiles v2.16 y varias piezas —QuickShell, barra,
-temas y el tema de SDDM— proceden de esos proyectos o de proyectos que ML4W
-integra. Sobre esa base hay modificaciones propias, documentadas en
-[`CREDITS.md`](CREDITS.md).
+Este proyecto se inspiró originalmente en **ML4W OS / dotfiles v2.16**
+(<https://github.com/mylinuxforwork/dotfiles>). De ahí proceden la estructura
+base de Hyprland, la barra, parte de los temas y varios scripts. Sobre esa base
+se han hecho cambios propios de estructura, nombres, traducción y lógica.
 
-Este repositorio es una **configuración personal derivada**. No es un proyecto
-oficial de ML4W ni de ML4W OS, y quien lo prepara no es autor, mantenedor ni
-integrante de esos proyectos.
+No es un proyecto oficial de ML4W ni de ML4W OS, no es un fork mantenido por
+sus autores y no se presenta como una contribución a esos proyectos. Los
+créditos y las licencias de origen se conservan íntegramente en
+[`CREDITS.md`](CREDITS.md) y [`LICENSES/`](LICENSES/).
 
-### Visión a largo plazo
+Las diferencias principales con ML4W están explicadas en
+[`docs/DIFERENCIAS.md`](docs/DIFERENCIAS.md). Las más visibles son:
 
-El objetivo es evolucionar hacia un proyecto **técnica y organizativamente
-independiente**, con estructura, decisiones y filosofía propias. Esa dirección
-no es un rechazo ni una crítica al trabajo de ML4W o ML4W OS: responde al deseo
-de crear un proyecto independiente y con prioridades propias, especialmente en
-privacidad y elección de herramientas. Las atribuciones y licencias de los
-componentes de los que se parte se conservan íntegramente en
-[`LICENSES/`](LICENSES/).
-
-## Navegador recomendado
-
-Para este proyecto, el navegador recomendado es **LibreWolf**, por su enfoque
-en la privacidad. No se presenta Firefox como opción predeterminada. Ningún
-navegador garantiza privacidad absoluta: la configuración ayuda, pero no
-sustituye buenas prácticas, actualizaciones ni criterio al usar la red.
+- Nombres y rutas propias (`dotfiles` en lugar de `ml4w`).
+- Traducción al español de la interfaz y de los mensajes de usuario.
+- Gestor de portapapeles propio que **no borra el historial al iniciar sesión**.
+- Caché de variantes de fondo y comprobación de actualizaciones en paralelo.
+- Instalador con manifiesto, copias de seguridad y opción de instalación por `curl`.
 
 ## Contenido
 
-- `configs/librewolf/`: preferencia mínima de hojas de estilo, tema `userChrome`/`userContent` adaptado y archivos GTK del tema usado.
-- `configs/ml4w/scripts/`: scripts de wallpaper, comprobador de actualizaciones y gestor de portapapeles con cliphist.
-- `configs/quickshell/ml4w/`: shell, barra de estado, temas e iconos procedentes del árbol de ML4W.
-- `configs/quickshell/overview/`: copia local modificada del módulo standalone de vista general.
-- `configs/quickshell/settings/`: paleta y ajustes de la sesión local.
-- `configs/rofi/`: paleta base e interfaz Rofi del historial de portapapeles.
-- `configs/sddm/`: configuración general y archivos del tema con textos en español.
+- `configs/dotfiles/`: scripts propios, ajustes por defecto, colores, iconos,
+  utilidades, escuchas y plantillas de shell.
+- `configs/hypr/`: configuración base de Hyprland, reglas, animaciones y scripts.
+- `configs/quickshell/dotfiles/`: shell, barra de estado, temas, aplicaciones de
+  bienvenida, ajustes y fondos.
+- `configs/quickshell/overview/`: módulo standalone de vista general modificado.
+- `configs/quickshell/settings/`: paleta y ajustes de la sesión.
+- `configs/rofi/`: menús de Hyprland, capturas, OCR y portapapeles.
+- `configs/sddm/`: configuración general y tema SDDM completo en español.
+- `configs/librewolf/`: preferencias mínimas, tema `userChrome`/`userContent` y
+  hojas GTK del tema usado.
 - `configs/shell/`: fragmentos opcionales de historial de shell.
 - `install.sh`: instalador interactivo, selectivo y con comprobaciones.
+- `bootstrap.sh`: instalación de un solo comando para Arch Linux.
 - `tests/test-install.sh`: pruebas locales sin tocar el sistema real.
 
-## Instalación en Arch Linux
+## Instalación rápida en Arch Linux
 
-Requisitos previos:
+En un Arch Linux limpio, con un usuario normal (no root) y conexión a Internet:
 
-- **Arch Linux o derivado** con `ID_LIKE=arch` (por ejemplo, ML4W OS). El instalador comprueba esto antes de continuar.
-- `git` para clonar el repositorio.
-- `bash` y utilidades básicas de Arch (`coreutils`, `findutils`, `grep`, `sed`, `gawk`).
-- Dependencias según el componente:
-  - `librewolf-profile`: `librewolf`.
-  - `ml4w-scripts`: `imagemagick` (comando `magick`) y `pacman-contrib` (comando `checkupdates`); `paru` o `yay` para contar actualizaciones de AUR.
-  - `clipboard`: `cliphist`, `rofi` y `wl-clipboard` (comando `wl-copy`); el pegado automático usa `hyprctl` y `jq` si están disponibles.
-  - `quickshell-ml4w` y `quickshell-overview`: `quickshell` (comando `qs`) y `hyprland` (comando `hyprctl`).
-  - `sddm-spanish`: `sddm`, Qt 6 (`qt6-declarative`) y `sudo` si no ejecutas como root.
-  - `librewolf-gtk-theme`: GTK 4 / libadwaita; no hay una comprobación automática de versión.
+```sh
+curl -fsSL https://raw.githubusercontent.com/PatrickPotato/potato-rice/main/bootstrap.sh | bash
+```
 
-Algunos módulos QML incluidos invocan herramientas opcionales como `wpctl`,
-`brightnessctl`, `kitty`, `nwg-displays` o `qt6ct`. No son necesarias para
-copiar los archivos y el instalador no las instala automáticamente.
+El comando descarga el repositorio como tarball (no necesita `git`), instala los
+paquetes oficiales que falten, copia la configuración y prepara el tema SDDM.
+Al terminar, cierra la sesión y vuelve a entrar.
 
-Clonar y ejecutar:
+Opciones útiles:
+
+```sh
+# No tocar SDDM ni /etc/sddm.conf
+curl -fsSL .../bootstrap.sh | bash -s -- --no-sddm
+
+# Solo copiar archivos; no instalar paquetes
+curl -fsSL .../bootstrap.sh | bash -s -- --no-packages
+
+# Ver el plan sin escribir nada
+curl -fsSL .../bootstrap.sh | bash -s -- --dry-run
+```
+
+`bootstrap.sh` usa `sudo` para `pacman` y para el tema SDDM. No instala helpers
+de AUR: si LibreWolf no está disponible en los repositorios configurados, se
+omite su perfil y se avisa. Tampoco activa SDDM automáticamente; al final
+muestra el comando para hacerlo.
+
+### Instalación manual
 
 ```sh
 git clone https://github.com/PatrickPotato/potato-rice.git
 cd potato-rice
-./install.sh --dry-run
-./install.sh
+./install.sh --dry-run   # muestra el plan y las dependencias que faltan
+./install.sh             # pide confirmación antes de aplicar
 ```
 
-`./install.sh` muestra el plan, comprueba el sistema y las dependencias y pide
-confirmación antes de aplicar. Después pide confirmación por cada archivo. Si
-faltan dependencias, ofrece instalarlas con `pacman` **solo tras confirmación**;
-no asume que exista un helper de AUR.
+`install.sh` sin opciones comprueba que el sistema es Arch o derivado, muestra
+cada archivo de origen y destino, detecta dependencias, pide confirmación global
+y luego confirmación por archivo. Antes de reemplazar algo crea una copia en
+`.install-state/backups/`.
 
 ### Instalación selectiva
 
 ```sh
-./install.sh --component librewolf-profile --component shell-history
-./install.sh --component ml4w-scripts --component quickshell-ml4w
-./install.sh --component clipboard --component quickshell-ml4w
-./install.sh --component quickshell-ml4w --component quickshell-overview
-```
-
-Para el tema de SDDM, que escribe fuera de `$HOME`:
-
-```sh
+./install.sh --component dotfiles-base --component hyprland-config
+./install.sh --component quickshell-dotfiles --component rofi-config
+./install.sh --component clipboard
 ./install.sh --component sddm-spanish --allow-system
 ```
 
-Sin `--allow-system`, esos archivos se omiten y el instalador muestra el
-comando manual correspondiente.
+## Requisitos
 
-### Copias de seguridad y desinstalación
+- **Arch Linux o derivado** con `ID=arch` o `ID_LIKE=arch`.
+- `bash`, `coreutils`, `findutils`, `grep`, `sed` y `gawk`.
+- Para la instalación por `curl`: `curl` y `tar`.
+- Dependencias por componente: `quickshell`, `hyprland`, `rofi`, `cliphist`,
+  `wl-clipboard`, `imagemagick`, `pacman-contrib`, `sddm` y Qt 6 cuando
+  corresponda. `bootstrap.sh` instala una base amplia de paquetes oficiales.
 
-Antes de reemplazar un archivo existente, el instalador crea una copia en
-`.install-state/backups/<fecha>/` (ignorado por Git). Para usar otra ruta:
+Algunos módulos QML invocan herramientas opcionales como `wpctl`,
+`brightnessctl`, `kitty`, `nwg-displays`, `matugen` o `qt6ct`. El instalador no
+las instala todas; `bootstrap.sh` cubre las más habituales.
 
-```sh
-./install.sh --apply --component librewolf-profile \
-  --backup-dir "$HOME/Public/System-Configs/.tmp/backup"
-```
+## Seguridad y reversibilidad
 
-Para revertir solo lo registrado por el instalador:
-
-```sh
-./install.sh --uninstall
-./install.sh --uninstall --component librewolf-profile
-```
-
-La desinstalación pide confirmación, no borra directorios y se niega a eliminar
-rutas que no estén dentro del destino o de las rutas de SDDM previstas.
-
-### Comprobaciones sin aplicar
-
-```sh
-bash -n install.sh
-./tests/test-install.sh
-```
-
-Las pruebas usan un directorio temporal dentro del repositorio y un
-`os-release` simulado; no modifican el sistema real.
+- Revisa siempre `./install.sh --dry-run` antes de aplicar.
+- Los archivos existentes se omiten sin `--force`; con `--force` se crea copia
+  antes de reemplazarlos.
+- El manifiesto de instalación permite desinstalar solo lo que instaló el
+  script: `./install.sh --uninstall`.
+- El tema SDDM escribe fuera de `$HOME` y requiere `--allow-system`.
+- No hay telemetría ni envío de datos. `install.sh` no descarga nada por su
+  cuenta; la descarga y la instalación de paquetes las hace `bootstrap.sh`.
 
 ## Documentación
 
-- [`INSTALL.md`](INSTALL.md): requisitos, instalación limpia, backups, desinstalación y riesgos.
-- [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md): dependencias y límites de compatibilidad.
-- [`PRIVACY.md`](PRIVACY.md): criterios de exclusión, comprobaciones y riesgos restantes.
-- [`RECOMMENDATIONS.md`](RECOMMENDATIONS.md): recomendaciones opcionales generales y específicas de ML4W OS.
-- [`CREDITS.md`](CREDITS.md): procedencia, licencias y modificaciones propias.
-- [`LICENSES/`](LICENSES/): textos legales íntegros.
+- [`INSTALL.md`](INSTALL.md): instalación detallada, componentes, copias y desinstalación.
+- [`docs/DIFERENCIAS.md`](docs/DIFERENCIAS.md): qué se conserva de ML4W y qué es propio.
+- [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md): versiones y comprobaciones.
+- [`CREDITS.md`](CREDITS.md): autoría, procedencia y licencias.
+- [`PRIVACY.md`](PRIVACY.md): criterios de selección y datos excluidos.
+- [`RECOMMENDATIONS.md`](RECOMMENDATIONS.md): recomendaciones opcionales.
 
 ## Licencias
 
-Cada componente conserva su licencia. No se ha unificado todo el repositorio
-bajo una única licencia: consulta `CREDITS.md` y `LICENSES/` antes de redistribuir.
+Los componentes de terceros conservan sus licencias y avisos. Los textos
+íntegros están en [`LICENSES/`](LICENSES/). Los archivos propios se distribuyen
+bajo la licencia indicada en cada caso; el tema de LibreWolf usa la Unlicense.

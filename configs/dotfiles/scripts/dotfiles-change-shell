@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+#  ____  _          _ _
+# / ___|| |__   ___| | |
+# \___ \| '_ \ / _ \ | |
+#  ___) | | | |  __/ | |
+# |____/|_| |_|\___|_|_|
+#
+
+sleep 1
+
+clear
+figlet -f smslant "Shell"
+
+echo ":: Selecciona tu shell preferido"
+echo
+shell=$(gum choose "bash" "zsh" "fish" "Cancelar")
+# -----------------------------------------------------
+# Activate bash
+# -----------------------------------------------------
+if [[ $shell == "bash" ]]; then
+
+    # Change shell to bash
+    while ! chsh -s $(which bash); do
+        echo "ERROR: autenticación fallida. Introduce la contraseña correcta."
+        sleep 1
+    done
+    echo ":: El shell ahora es bash."
+
+    # Installing oh-my-posh
+    curl -s https://ohmyposh.dev/install.sh | bash -s
+
+    gum spin --spinner dot --title "Reinicia el sistema para aplicar los cambios." -- sleep 3
+
+# -----------------------------------------------------
+# Activate fish
+# -----------------------------------------------------
+elif [[ $shell == "fish" ]]; then
+
+    echo ":: Instala fish manualmente para tu distribución antes de continuar."
+    if gum confirm "¿Está fish instalado en tu sistema?"; then
+
+        # Change shell to fish
+        while ! chsh -s $(which fish); do
+            echo "ERROR: autenticación fallida. Introduce la contraseña correcta."
+            sleep 1
+        done
+        echo ":: El shell ahora es fish."
+
+        # Installing oh-my-posh
+        curl -s https://ohmyposh.dev/install.sh | bash -s
+
+        gum spin --spinner dot --title "Reinicia el sistema para aplicar los cambios." -- sleep 3
+    fi
+
+# -----------------------------------------------------
+# Activate zsh
+# -----------------------------------------------------
+elif [[ $shell == "zsh" ]]; then
+
+    # Change shell to shh
+    while ! chsh -s $(which zsh); do
+        echo "ERROR: autenticación fallida. Introduce la contraseña correcta."
+        sleep 1
+    done
+    echo ":: El shell ahora es zsh."
+
+    # Installing oh-my-posh
+    curl -s https://ohmyposh.dev/install.sh | bash -s
+
+    # Installing oh-my-zsh
+    if [ ! -d "$HOME/.oh-my-zsh" ]; then
+        echo ":: Instalando oh-my-zsh"
+        sh -c "$(wget -O- https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
+        cp ~/.config/dotfiles/tpl/.zshrc ~/
+    else
+        echo ":: oh-my-zsh ya está instalado"
+    fi
+
+    # Installing zsh-autosuggestions
+    if [ ! -d "$HOME/.oh-my-zsh/custom/plugins/zsh-autosuggestions" ]; then
+        echo ":: Instalando zsh-autosuggestions"
+        git clone https://github.com/zsh-users/zsh-autosuggestions ${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/zsh-autosuggestions
+    else
+        echo ":: zsh-autosuggestions ya está instalado"
+    fi
+
+    # Installing zsh-syntax-highlighting
+    if [ ! -d "$HOME/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting" ]; then
+        echo ":: Instalando zsh-syntax-highlighting"
+        git clone https://github.com/zsh-users/zsh-syntax-highlighting.git ${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/zsh-syntax-highlighting
+    else
+        echo ":: zsh-syntax-highlighting ya está instalado"
+    fi
+
+    # Installing fast-syntax-highlighting
+    if [ ! -d "$HOME/.oh-my-zsh/custom/plugins/fast-syntax-highlighting" ]; then
+        echo ":: Instalando fast-syntax-highlighting"
+        git clone https://github.com/zdharma-continuum/fast-syntax-highlighting.git ${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/fast-syntax-highlighting
+    else
+        echo ":: fast-syntax-highlighting ya está instalado"
+    fi
+
+    gum spin --spinner dot --title "Reinicia el sistema para aplicar los cambios." -- sleep 3
+
+# -----------------------------------------------------
+# Cencel
+# -----------------------------------------------------
+else
+    echo ":: Cambio de shell cancelado"
+    exit
+fi

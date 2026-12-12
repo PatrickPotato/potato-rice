@@ -63,7 +63,7 @@ QtObject {
 
     property var themeReader: Process {
         id: reader
-        command: ["cat", Quickshell.env("HOME") + "/.local/share/ml4w-dotfiles-settings/colors/colors.json"]
+        command: ["cat", Quickshell.env("HOME") + "/.local/share/dotfiles-settings/colors/colors.json"]
         
         // REQUIRED: Quickshell needs this to parse the binary stream into text
         stdout: StdioCollector {

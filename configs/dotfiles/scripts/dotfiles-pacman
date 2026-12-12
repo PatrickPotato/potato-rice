@@ -1,0 +1,56 @@
+#!/bin/bash
+#  ____
+# |  _ \ __ _  ___ _ __ ___   __ _ _ __
+# | |_) / _` |/ __| '_ ` _ \ / _` | '_ \
+# |  __/ (_| | (__| | | | | | (_| | | | |
+# |_|   \__,_|\___|_| |_| |_|\__,_|_| |_|
+#
+
+sleep 1
+clear
+figlet -f smslant "pacman.conf"
+echo
+echo ":: Este script activa o desactiva mejoras en tu pacman.conf."
+echo
+if grep -Fq "#ParallelDownloads" /etc/pacman.conf; then
+    if gum confirm "¿Quieres activar las descargas en paralelo?"; then
+        sudo sed -i 's/^#ParallelDownloads/ParallelDownloads/' /etc/pacman.conf
+    else
+        echo ":: Activación de descargas en paralelo omitida."
+    fi
+else
+    echo ":: Las descargas en paralelo ya están activadas."
+fi
+
+if grep -Fxq "#Color" /etc/pacman.conf; then
+    if gum confirm "¿Quieres activar los colores?"; then
+        sudo sed -i 's/^#Color/Color/' /etc/pacman.conf
+    else
+        echo ":: Activación de colores omitida."
+    fi
+else
+    echo ":: Los colores ya están activados."
+fi
+
+if grep -Fxq "#VerbosePkgLists" /etc/pacman.conf; then
+    if gum confirm "¿Quieres activar VerbosePkgLists?"; then
+        sudo sed -i 's/^#VerbosePkgLists/VerbosePkgLists/' /etc/pacman.conf
+    else
+        echo ":: Activación de VerbosePkgLists omitida."
+    fi
+else
+    echo ":: VerbosePkgLists ya está activado."
+fi
+
+if grep -Fxq "ILoveCandy" /etc/pacman.conf; then
+    echo ":: ILoveCandy ya está activado."
+else
+    if gum confirm "¿Quieres activar ILoveCandy?"; then
+        sudo sed -i '/^ParallelDownloads = .*/a ILoveCandy' /etc/pacman.conf
+    else
+        echo ":: Activación de ILoveCandy omitida."
+    fi
+fi
+echo
+echo "Pulsa [ENTER] para cerrar."
+read

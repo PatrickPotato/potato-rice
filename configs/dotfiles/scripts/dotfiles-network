@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+
+SERVICE="NetworkManager"
+
+if systemctl is-active --quiet "$SERVICE"; then
+    echo "✅ $SERVICE ya está en ejecución."
+    nmtui
+else
+    echo "⚠️  $SERVICE no está en ejecución. Intentando iniciarlo..."
+    sudo systemctl enable "$SERVICE"
+    sudo systemctl start "$SERVICE"
+    if systemctl is-active --quiet "$SERVICE"; then
+        echo "✅ $SERVICE se inició correctamente."
+        nmtui
+    else
+        echo "❌ No se pudo iniciar $SERVICE. Revisa 'journalctl -xe' para ver los errores."
+        exit 1
+    fi
+fi

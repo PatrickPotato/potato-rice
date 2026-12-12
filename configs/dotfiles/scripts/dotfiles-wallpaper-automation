@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+#     _         _         __        ______
+#    / \  _   _| |_ ___   \ \      / /  _ \
+#   / _ \| | | | __/ _ \   \ \ /\ / /| |_) |
+#  / ___ \ |_| | || (_) |   \ V  V / |  __/
+# /_/   \_\__,_|\__\___/     \_/\_/  |_|
+#
+
+dotfiles_cache_folder="$HOME/.cache/dotfiles"
+
+# Notifications
+source "$HOME/.config/dotfiles/scripts/dotfiles-notification-handler"
+APP_NAME="Waypaper"
+NOTIFICATION_ICON="preferences-desktop-wallpaper-symbolic"
+
+sec=$(cat ~/.config/dotfiles/settings/wallpaper-automation)
+_setWallpaperRandomly() {
+    while true; do
+        $HOME/.config/dotfiles/scripts/dotfiles-wallpaper --random
+        echo ":: Próximo fondo en $sec segundos..."
+        sleep $sec
+    done
+}
+
+if [ ! -f $dotfiles_cache_folder/wallpaper-automation ]; then
+    touch $dotfiles_cache_folder/wallpaper-automation
+    echo ":: Iniciando la automatización de fondos"
+    notify_user \
+        --a "${APP_NAME}" \
+        --i "${NOTIFICATION_ICON}" \
+        --m "Automatización de fondos iniciada.\nEl fondo cambiará cada $sec segundos."
+    _setWallpaperRandomly
+else
+    rm $dotfiles_cache_folder/wallpaper-automation
+    notify_user \
+        --a "${APP_NAME}" \
+        --i "${NOTIFICATION_ICON}" \
+        --m "Automatización de fondos detenida."
+    echo ":: Proceso de automatización de fondos $wp detenido"
+    wp=$(pgrep -f dotfiles-wallpaper-automation)
+    kill -KILL $wp
+fi

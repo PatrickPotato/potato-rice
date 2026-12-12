@@ -16,17 +16,18 @@ La imagen de fondo local (`wallpaper.jpg`) **no se incluye** en el repositorio.
 Fuente: <https://github.com/mylinuxforwork/dotfiles>
 
 Proyecto publicado bajo GPL-3.0. La copia local instalada se identifica como
-versión 2.16. Los archivos de QuickShell, barra, temas y scripts de ML4W se
+versión 2.16. Los archivos de QuickShell, barra, temas y scripts derivados de ML4W se
 incluyen como componentes procedentes de ese proyecto, con modificaciones
-locales marcadas en `CREDITS.md`.
+locales marcadas en `CREDITS.md` y `docs/DIFERENCIAS.md`.
 
 Texto de licencia: `LICENSES/GPL-3.0.txt`.
 
-## ML4W SDDM Theme / SilentSDDM
+## Tema SDDM propio / SilentSDDM
 
 Fuentes:
 
-- Tema instalado: `/usr/share/sddm/themes/ml4w`
+- Tema incluido: `configs/sddm/dotfiles/`
+- Destino de instalación: `/usr/share/sddm/themes/dotfiles`
 - Proyecto base: <https://github.com/uiriansan/SilentSDDM>
 
 Aviso conservado de `README.md` del tema instalado:
@@ -34,8 +35,9 @@ Aviso conservado de `README.md` del tema instalado:
 > ## ML4W SDDM Theme
 > Based on: https://github.com/uiriansan/SilentSDDM
 
-`metadata.desktop` declara `License=GPL-3.0-or-later`. Se incluyen los archivos
-QML con textos en español y el texto íntegro de GPL-3.0.
+El tema se basa en SilentSDDM a través de ML4W SDDM. `metadata.desktop` declara
+`License=GPL-3.0-or-later` y `Theme-Id=dotfiles`. Se incluyen los archivos QML
+con textos en español, el tema completo y el texto íntegro de GPL-3.0.
 
 ## Adwaita-AMOLED
 

@@ -1,66 +1,53 @@
 # Instalación
 
-El instalador es un script de Bash, local y revisable. Muestra primero el plan,
-comprueba el sistema y las dependencias, y solo escribe después de pedir
-confirmación. **No recopila ni envía telemetría, credenciales ni datos
-personales.**
+Hay dos formas de instalar: el instalador de un solo comando para Arch Linux
+(`bootstrap.sh`) o el instalador local y revisable (`install.sh`). Ambos copian
+archivos de configuración; ninguno recopila ni envía telemetría, credenciales o
+datos personales.
 
-No usa la red por defecto. La única operación de red posible es instalar
-dependencias con `pacman`, y solo ocurre si tú lo confirmas o pasas
-`--install-deps`; no usa helpers de AUR ni descarga archivos del repositorio.
+## Instalación con un solo `curl`
 
-## Componentes
+En un Arch Linux limpio, con un usuario normal (no root):
 
-| Componente | Qué instala |
-|---|---|
-| `librewolf-profile` | `user.js`, `chrome/userChrome.css` y `chrome/userContent.css` en el perfil de LibreWolf elegido o detectado. |
-| `librewolf-gtk-theme` | `gtk.css`, `gtk-dark.css` y `libadwaita-tweaks.css` en `~/.config/gtk-4.0` o en `--gtk-theme-dir`. |
-| `ml4w-scripts` | `ml4w-wallpaper` y `ml4w-check-system-updates` en `~/.config/ml4w/scripts/`. |
-| `clipboard` | `ml4w-cliphist` en `~/.config/ml4w/scripts/` y `config-cliphist.rasi` en `~/.config/rofi/`. No instala servicios systemd ni limpia el historial al iniciar sesión. |
-| `quickshell-ml4w` | Shell, barra, tema e iconos en `~/.config/quickshell/` y ajustes en `~/.local/share/ml4w-dotfiles-settings`. |
-| `quickshell-overview` | Módulo standalone modificado en `~/.local/share/quickshell-overview`. |
-| `sddm-spanish` | `/etc/sddm.conf` y archivos del tema en `/usr/share/sddm/themes/ml4w`. Requiere `--allow-system`. |
-| `shell-history` | `~/.bashrc_custom` y `~/.zshrc_custom`. No edita `.bashrc` ni `.zshrc`. |
+```sh
+curl -fsSL https://raw.githubusercontent.com/PatrickPotato/potato-rice/main/bootstrap.sh | bash
+```
 
-Puedes combinar varios componentes repitiendo `--component`.
+`bootstrap.sh`:
 
-`ml4w-scripts` escribe en `~/.config/ml4w/scripts/`. Si `~/.config/ml4w` es un
-enlace simbólico a tus dotfiles activos, el componente modifica esos dotfiles;
-revisa el plan con `--dry-run` antes de aplicar y conserva una copia.
+1. Comprueba que el sistema es Arch o derivado.
+2. Descarga el repositorio como tarball de GitHub; **no necesita `git`**.
+3. Instala con `pacman` los paquetes oficiales que falten.
+4. Ejecuta `install.sh` con todos los componentes, `--apply`, `--yes` y
+   `--force`, guardando copias en `~/.local/state/dotfiles-installer`.
+5. No activa SDDM automáticamente: al terminar muestra el comando.
 
-`clipboard` escribe el gestor en `~/.config/ml4w/scripts/ml4w-cliphist` y su
-interfaz en `~/.config/rofi/config-cliphist.rasi`. No crea ni habilita unidades
-systemd: el historial se conserva y solo se vacía cuando lo pides desde el menú.
+Opciones:
 
-## Requisitos en un Arch Linux limpio
+```sh
+# No instalar ni configurar SDDM
+curl -fsSL .../bootstrap.sh | bash -s -- --no-sddm
 
-- **Arch Linux o derivado** cuyo `/etc/os-release` tenga `ID=arch` o
-  `ID_LIKE=arch` (por ejemplo, ML4W OS). Si no se detecta, el script se detiene
-  salvo que uses `--allow-unsupported-os`.
-- `git` para clonar.
-- `bash` y utilidades base: `coreutils`, `findutils`, `grep`, `sed`, `gawk`.
-- Dependencias por componente:
+# No instalar paquetes; solo copiar archivos
+curl -fsSL .../bootstrap.sh | bash -s -- --no-packages
 
-| Componente | Dependencia comprobada | Paquete sugerido |
-|---|---|---|
-| `librewolf-profile` | `librewolf` | `librewolf` |
-| `ml4w-scripts` | `magick`, `checkupdates` | `imagemagick`, `pacman-contrib` |
-| `clipboard` | `cliphist`, `rofi`, `wl-copy` | `cliphist`, `rofi`, `wl-clipboard` |
-| `quickshell-ml4w` | `qs`, `hyprctl` | `quickshell`, `hyprland` |
-| `quickshell-overview` | `qs`, `hyprctl` | `quickshell`, `hyprland` |
-| `sddm-spanish` | `sddm`, Qt 6 (`qml6` o `pkg-config Qt6Quick`), `sudo` si no eres root | `sddm`, `qt6-declarative`, `sudo` |
-| `librewolf-gtk-theme` | GTK 4 / libadwaita | Sin comprobación automática de versión |
+# Ver el plan sin escribir nada
+curl -fsSL .../bootstrap.sh | bash -s -- --dry-run
 
-`librewolf-gtk-theme` no verifica versiones de GTK. Algunos módulos QML invocan
-herramientas opcionales como `wpctl`, `brightnessctl`, `kitty`, `nwg-displays` o
-`qt6ct`; no son necesarias para copiar archivos y el instalador no las instala.
+# Elegir otra rama o directorio de descarga
+curl -fsSL .../bootstrap.sh | bash -s -- --ref main --dir ~/.cache/dotfiles-installer
+```
 
-## Clonar y ejecutar
+`bootstrap.sh` no instala helpers de AUR. Si LibreWolf no está en los
+repositorios configurados, omite su perfil y avisa. Si ya existe `paru` o `yay`,
+intenta instalar LibreWolf con ese helper, sin instalar uno nuevo.
+
+## Instalación manual
 
 ```sh
 git clone https://github.com/PatrickPotato/potato-rice.git
 cd potato-rice
-./install.sh --dry-run   # muestra el plan y las dependencias que faltan
+./install.sh --dry-run   # plan y dependencias faltantes
 ./install.sh             # pide confirmación antes de aplicar
 ```
 
@@ -74,16 +61,76 @@ cd potato-rice
 
 Si algo falla, se detiene con un mensaje y no continúa con el siguiente archivo.
 
-### Instalación selectiva
+## Componentes
+
+| Componente | Qué instala |
+|---|---|
+| `librewolf-profile` | `user.js`, `chrome/userChrome.css` y `chrome/userContent.css` en el perfil de LibreWolf elegido o detectado. |
+| `librewolf-gtk-theme` | `gtk.css`, `gtk-dark.css` y `libadwaita-tweaks.css` en `~/.config/gtk-4.0` o en `--gtk-theme-dir`. |
+| `dotfiles-base` | Scripts, ajustes, colores, iconos, utilidades, escuchas, temas y plantillas en `~/.config/dotfiles/`. |
+| `clipboard` | `dotfiles-cliphist` y su menú Rofi. No crea servicios systemd ni borra el historial al iniciar sesión. |
+| `rofi-config` | Menús Rofi de Hyprland, capturas, OCR, temas y portapapeles en `~/.config/rofi/`. |
+| `quickshell-dotfiles` | Shell, barra, aplicaciones y tema en `~/.config/quickshell/`; ajustes en `~/.local/share/dotfiles-settings`. |
+| `quickshell-overview` | Módulo standalone modificado en `~/.local/share/quickshell-overview`. |
+| `hyprland-config` | Configuración base de Hyprland, reglas, animaciones y scripts en `~/.config/hypr/`. |
+| `sddm-spanish` | `/etc/sddm.conf` y tema SDDM completo en `/usr/share/sddm/themes/dotfiles`. Requiere `--allow-system`. |
+| `shell-history` | `~/.bashrc_custom` y `~/.zshrc_custom`. No edita `.bashrc` ni `.zshrc`. |
+
+Puedes combinar varios componentes repitiendo `--component`. `all` instala
+todos.
+
+### Nombres y rutas
+
+- Configuración propia: `~/.config/dotfiles/`.
+- Barra y shell: `~/.config/quickshell/`, `~/.config/dotfiles-statusbar/`.
+- Ajustes de la sesión: `~/.local/share/dotfiles-settings/`.
+- Caché: `~/.cache/dotfiles/`.
+- Tema SDDM: `/usr/share/sddm/themes/dotfiles/`.
+- Configuración SDDM: `/etc/sddm.conf`.
+
+Las rutas de software externo como `~/.config/ml4w-dock/` se conservan porque
+pertenecen a esa dependencia, no a este proyecto.
+
+## Requisitos en un Arch Linux limpio
+
+- **Arch Linux o derivado** cuyo `/etc/os-release` tenga `ID=arch` o
+  `ID_LIKE=arch`. Si no se detecta, `install.sh` se detiene salvo que uses
+  `--allow-unsupported-os`.
+- `bash` y utilidades base: `coreutils`, `findutils`, `grep`, `sed`, `gawk`.
+- `curl` y `tar` para `bootstrap.sh`.
+- Dependencias por componente:
+
+| Componente | Dependencia comprobada | Paquete sugerido |
+|---|---|---|
+| `librewolf-profile` | `librewolf` | `librewolf` (puede estar en AUR) |
+| `clipboard` | `cliphist`, `rofi`, `wl-copy` | `cliphist`, `rofi`, `wl-clipboard` |
+| `rofi-config` | `rofi` | `rofi` |
+| `quickshell-dotfiles` | `qs`, `hyprctl` | `quickshell`, `hyprland` |
+| `quickshell-overview` | `qs`, `hyprctl` | `quickshell`, `hyprland` |
+| `hyprland-config` | `hyprctl` | `hyprland` |
+| `sddm-spanish` | `sddm`, Qt 6 (`qml6` o `pkg-config Qt6Quick`), `sudo` si no eres root | `sddm`, `qt6-declarative`, `sudo` |
+| `librewolf-gtk-theme` | GTK 4 / libadwaita | Sin comprobación automática de versión |
+
+`bootstrap.sh` instala además una base de paquetes oficiales para el escritorio:
+Hyprland y sus utilidades, Quickshell y Qt 6, Rofi, capturas, audio, red,
+notificaciones, fuentes, terminal, gestor de archivos y herramientas de tema.
+Si algún paquete no existe en los repositorios configurados, lo omite con un
+aviso en lugar de romper la transacción.
+
+Algunos módulos QML invocan herramientas opcionales como `wpctl`,
+`brightnessctl`, `kitty`, `nwg-displays`, `matugen` o `qt6ct`. No son necesarias
+para copiar archivos.
+
+## Instalación selectiva
 
 ```sh
 ./install.sh --component librewolf-profile --component shell-history
-./install.sh --component ml4w-scripts --component quickshell-ml4w
-./install.sh --component clipboard --component quickshell-ml4w
-./install.sh --component quickshell-ml4w --component quickshell-overview
+./install.sh --component dotfiles-base --component hyprland-config
+./install.sh --component clipboard --component rofi-config
+./install.sh --component quickshell-dotfiles --component quickshell-overview
 ```
 
-### SDDM
+## SDDM
 
 Los archivos de SDDM están fuera de `$HOME`:
 
@@ -93,9 +140,17 @@ Los archivos de SDDM están fuera de `$HOME`:
 
 Sin `--allow-system`, esos archivos se omiten y se imprimen los comandos
 manuales equivalentes. Con `--allow-system`, el script pide confirmación por
-archivo y usa `sudo` si no se ejecuta como root. Antes de aplicarlo, comprueba
-que el tema SDDM instalado es compatible y conserva otra sesión disponible para
-revertir.
+archivo y usa `sudo` si no se ejecuta como root. El tema incluido es completo:
+no depende de un tema `ml4w` instalado previamente.
+
+Para activar SDDM después de instalar:
+
+```sh
+sudo systemctl enable --now sddm
+```
+
+Antes de cambiar de gestor de pantalla, conserva otra sesión o una forma de
+entrar por TTY para revertir.
 
 ## Vista previa y reemplazos
 
@@ -110,25 +165,6 @@ revertir.
   `--uninstall`. Con `--yes`, las dependencias faltantes no se instalan salvo
   que añadas `--install-deps`.
 
-## Dependencias y paquetes
-
-Si faltan dependencias, el script muestra el comando sugerido, por ejemplo:
-
-```sh
-sudo pacman -S --needed -- librewolf
-```
-
-Opciones relacionadas:
-
-- `--install-deps`: autoriza instalar las dependencias faltantes con `pacman`
-  sin la pregunta previa. Sigue mostrando el comando antes de ejecutarlo.
-- `--ignore-missing-deps`: continúa aunque falten dependencias; los archivos se
-  copian igualmente, pero puede que no funcionen.
-- `--allow-unsupported-os`: permite continuar fuera de Arch o derivados.
-
-No se asume ningún helper de AUR. Si un paquete no está en los repositorios
-oficiales, instálalo manualmente y vuelve a ejecutar.
-
 ## Copias de seguridad
 
 Antes de reemplazar un archivo existente se crea una copia automática en:
@@ -137,18 +173,20 @@ Antes de reemplazar un archivo existente se crea una copia automática en:
 .install-state/backups/<fecha-hora>/<ruta-absoluta-sin-barra-inicial>
 ```
 
-`.install-state/` está ignorado por Git. Para usar otra ubicación:
+`.install-state/` está ignorado por Git. `bootstrap.sh` usa por defecto
+`~/.local/state/dotfiles-installer`, que se conserva entre actualizaciones. Para
+usar otra ubicación:
 
 ```sh
 ./install.sh --apply --component librewolf-profile \
   --backup-dir "$HOME/Public/System-Configs/.tmp/backup"
 ```
 
-Por defecto la copia debe estar dentro del repositorio. Una ruta externa exige
-`--allow-external-backup`, que es una autorización explícita. Si un archivo del
-sistema no se puede leer como usuario normal (por ejemplo, parte de `/etc`), el
-script pide permiso para copiarlo con `sudo`. Si no se puede respaldar, no se
-reemplaza.
+Por defecto la copia debe estar dentro del repositorio o del directorio de
+estado. Una ruta externa exige `--allow-external-backup`, que es una
+autorización explícita. Si un archivo del sistema no se puede leer como usuario
+normal (por ejemplo, parte de `/etc`), el script pide permiso para copiarlo con
+`sudo`. Si no se puede respaldar, no se reemplaza.
 
 Para restaurar una copia, cópiala manualmente de vuelta a su ruta original.
 
@@ -160,14 +198,14 @@ Por defecto se usa `$HOME`. Puedes probar en otro directorio:
 ./install.sh --dry-run --target "$HOME/Public/System-Configs/.tmp/ejemplo"
 ```
 
-El script no crea logs ni registra esa ruta. Puedes usar cualquier destino para
-el que tengas permiso de escritura. Si aplicas con un `--target` distinto de
-`$HOME`, pasa el mismo `--target` al desinstalar.
+Si aplicas con un `--target` distinto de `$HOME`, pasa el mismo `--target` al
+desinstalar.
 
 ## Desinstalación
 
 Cada instalación escribe un manifiesto ignorado por Git en
-`.install-state/manifest.tsv`. Para revertir solo lo que el instalador registró:
+`.install-state/manifest.tsv` (o en `--state-dir`). Para revertir solo lo que el
+instalador registró:
 
 ```sh
 ./install.sh --uninstall
@@ -184,6 +222,7 @@ que quitar los archivos manualmente; no adivina rutas.
 
 ```sh
 bash -n install.sh
+bash -n bootstrap.sh
 ./tests/test-install.sh
 ```
 
@@ -199,5 +238,8 @@ simulado y un destino temporal. No escriben en `$HOME`, `/etc` ni
   versiones de QuickShell, Hyprland, SDDM o el tema GTK pueden requerir ajustes.
 - El instalador copia archivos; no reinicia servicios ni recarga Hyprland o
   SDDM. Esas acciones quedan bajo tu control.
-- Revisa siempre `--dry-run` antes de aplicar, en especial los componentes que
-  escriben fuera de `$HOME`.
+- `bootstrap.sh` está pensado para una instalación limpia. En un sistema con
+  configuración existente usa `--dry-run` y revisa el plan; `--force` reemplaza
+  archivos, aunque antes crea una copia.
+- Los paquetes de AUR, como LibreWolf en Arch oficial, no se instalan sin un
+  helper existente.

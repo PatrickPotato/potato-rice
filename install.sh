@@ -59,11 +59,13 @@ Uso:
 Componentes:
   librewolf-profile   user.js, userChrome.css y userContent.css
   librewolf-gtk-theme Hojas CSS del tema GTK/libadwaita
-  ml4w-scripts        Wallpaper con caché de variantes y comprobador de actualizaciones
+  dotfiles-base       Scripts propios, ajustes por defecto, colores, iconos y versión
   clipboard           Historial de portapapeles con cliphist y menú Rofi
-  quickshell-ml4w     Shell, barra, tema, iconos y ajustes de ML4W
+  rofi-config         Menús Rofi usados por Hyprland, capturas y OCR
+  quickshell-dotfiles Shell, barra, tema, iconos y ajustes de dotfiles
   quickshell-overview Módulo standalone modificado
-  sddm-spanish        /etc/sddm.conf y tema SDDM en español (requiere --allow-system)
+  hyprland-config     Configuración base de Hyprland en ~/.config/hypr
+  sddm-spanish        /etc/sddm.conf y tema SDDM completo en español (requiere --allow-system)
   shell-history       Instala ~/.bashrc_custom y ~/.zshrc_custom (no edita .bashrc ni .zshrc)
   all                 Todos los componentes
 
@@ -142,7 +144,7 @@ if ((${#COMPONENTS[@]} == 0)); then
   COMPONENTS+=(all)
 fi
 
-valid_components=(librewolf-profile librewolf-gtk-theme ml4w-scripts clipboard quickshell-ml4w quickshell-overview sddm-spanish shell-history)
+valid_components=(librewolf-profile librewolf-gtk-theme dotfiles-base clipboard rofi-config quickshell-dotfiles quickshell-overview hyprland-config sddm-spanish shell-history)
 selected=()
 for c in "${COMPONENTS[@]}"; do
   if [[ "$c" == "all" ]]; then
@@ -214,15 +216,16 @@ check_dependencies() {
     case "$c" in
       librewolf-profile)
         need_cmd librewolf ;;
-      ml4w-scripts)
-        need_cmd magick
-        need_cmd checkupdates ;;
       clipboard)
         need_cmd cliphist
         need_cmd rofi
         need_cmd wl-copy ;;
-      quickshell-ml4w|quickshell-overview)
+      rofi-config)
+        need_cmd rofi ;;
+      quickshell-dotfiles|quickshell-overview)
         need_cmd qs
+        need_cmd hyprctl ;;
+      hyprland-config)
         need_cmd hyprctl ;;
       sddm-spanish)
         if ((ALLOW_SYSTEM)); then
@@ -352,24 +355,39 @@ build_plan() {
         local gtkdest="${GTK_THEME_DIR:-$TARGET/.config/gtk-4.0}"
         add_tree "$c" "$REPO_DIR/configs/librewolf/gtk-theme/gtk-4.0" "$gtkdest" "Tema GTK/libadwaita modificado" 0
         ;;
-      ml4w-scripts)
-        add_plan "$c" "$REPO_DIR/configs/ml4w/scripts/ml4w-wallpaper" "$TARGET/.config/ml4w/scripts/ml4w-wallpaper" "Wallpaper con caché de variantes y blur 1080p" 0
-        add_plan "$c" "$REPO_DIR/configs/ml4w/scripts/ml4w-check-system-updates" "$TARGET/.config/ml4w/scripts/ml4w-check-system-updates" "Comprobador de actualizaciones en paralelo" 0
+      dotfiles-base)
+        add_tree "$c" "$REPO_DIR/configs/dotfiles/scripts" "$TARGET/.config/dotfiles/scripts" "Scripts propios de dotfiles" 0
+        add_tree "$c" "$REPO_DIR/configs/dotfiles/settings" "$TARGET/.config/dotfiles/settings" "Ajustes por defecto de dotfiles" 0
+        add_tree "$c" "$REPO_DIR/configs/dotfiles/assets" "$TARGET/.config/dotfiles/assets" "Iconos propios de dotfiles" 0
+        add_tree "$c" "$REPO_DIR/configs/dotfiles/colors" "$TARGET/.config/dotfiles/colors" "Paleta de colores inicial" 0
+        add_tree "$c" "$REPO_DIR/configs/dotfiles/bin" "$TARGET/.config/dotfiles/bin" "Utilidades propias de dotfiles" 0
+        add_tree "$c" "$REPO_DIR/configs/dotfiles/listeners" "$TARGET/.config/dotfiles/listeners" "Escuchas de GTK y batería" 0
+        add_tree "$c" "$REPO_DIR/configs/dotfiles/themes" "$TARGET/.config/dotfiles/themes" "Temas propios de dotfiles" 0
+        add_tree "$c" "$REPO_DIR/configs/dotfiles/tpl" "$TARGET/.config/dotfiles/tpl" "Plantillas de shell" 0
+        add_plan "$c" "$REPO_DIR/configs/dotfiles/library.sh" "$TARGET/.config/dotfiles/library.sh" "Funciones compartidas de los scripts" 0
+        add_plan "$c" "$REPO_DIR/configs/dotfiles/listeners.sh" "$TARGET/.config/dotfiles/listeners.sh" "Arranque de escuchas en segundo plano" 0
+        add_plan "$c" "$REPO_DIR/configs/dotfiles/version.json" "$TARGET/.config/dotfiles/version.json" "Versión de la configuración" 0
         ;;
       clipboard)
-        add_plan "$c" "$REPO_DIR/configs/ml4w/scripts/ml4w-cliphist" "$TARGET/.config/ml4w/scripts/ml4w-cliphist" "Historial de portapapeles con cliphist y menú Rofi" 0
+        add_plan "$c" "$REPO_DIR/configs/dotfiles/scripts/dotfiles-cliphist" "$TARGET/.config/dotfiles/scripts/dotfiles-cliphist" "Historial de portapapeles con cliphist y menú Rofi" 0
         add_plan "$c" "$REPO_DIR/configs/rofi/config-cliphist.rasi" "$TARGET/.config/rofi/config-cliphist.rasi" "Interfaz Rofi del historial de portapapeles" 0
         ;;
-      quickshell-ml4w)
-        add_tree "$c" "$REPO_DIR/configs/quickshell/ml4w" "$TARGET/.config/quickshell" "Shell, barra e iconos de ML4W" 0
-        add_tree "$c" "$REPO_DIR/configs/quickshell/settings" "$TARGET/.local/share/ml4w-dotfiles-settings" "Paleta y ajustes de la sesión" 0
+      rofi-config)
+        add_tree "$c" "$REPO_DIR/configs/rofi" "$TARGET/.config/rofi" "Menús Rofi de Hyprland y capturas" 0
+        ;;
+      hyprland-config)
+        add_tree "$c" "$REPO_DIR/configs/hypr" "$TARGET/.config/hypr" "Configuración base de Hyprland" 0
+        ;;
+      quickshell-dotfiles)
+        add_tree "$c" "$REPO_DIR/configs/quickshell/dotfiles" "$TARGET/.config/quickshell" "Shell, barra e iconos de dotfiles" 0
+        add_tree "$c" "$REPO_DIR/configs/quickshell/settings" "$TARGET/.local/share/dotfiles-settings" "Paleta y ajustes de la sesión" 0
         ;;
       quickshell-overview)
         add_tree "$c" "$REPO_DIR/configs/quickshell/overview" "$TARGET/.local/share/quickshell-overview" "Módulo de vista general modificado" 0
         ;;
       sddm-spanish)
         add_plan "$c" "$REPO_DIR/configs/sddm/sddm.conf" "/etc/sddm.conf" "Selección de tema y entorno del greeter" 1
-        add_tree "$c" "$REPO_DIR/configs/sddm/ml4w" "/usr/share/sddm/themes/ml4w" "Tema SDDM con fechas y textos en español" 1
+        add_tree "$c" "$REPO_DIR/configs/sddm/dotfiles" "/usr/share/sddm/themes/dotfiles" "Tema SDDM con fechas y textos en español" 1
         ;;
       shell-history)
         add_plan "$c" "$REPO_DIR/configs/shell/bashrc_custom" "$TARGET/.bashrc_custom" "Desactiva historial interactivo en bash" 0
@@ -377,6 +395,21 @@ build_plan() {
         ;;
     esac
   done
+}
+
+dedupe_plan() {
+  local -a c=() src=() dst=() desc=() sys=()
+  local -A seen=()
+  local i
+  for ((i=0; i<${#PLAN_DST[@]}; i++)); do
+    local key="${PLAN_DST[$i]}"
+    [[ -n "${seen[$key]:-}" ]] && continue
+    seen[$key]=1
+    c+=("${PLAN_COMP[$i]}"); src+=("${PLAN_SRC[$i]}"); dst+=("${PLAN_DST[$i]}")
+    desc+=("${PLAN_DESC[$i]}"); sys+=("${PLAN_SYSTEM[$i]}")
+  done
+  PLAN_COMP=("${c[@]}"); PLAN_SRC=("${src[@]}"); PLAN_DST=("${dst[@]}")
+  PLAN_DESC=("${desc[@]}"); PLAN_SYSTEM=("${sys[@]}")
 }
 
 show_plan() {
@@ -502,7 +535,7 @@ is_allowed_dest() {
   case "$dest" in
     "$TARGET"/*) return 0 ;;
     /etc/sddm.conf) return 0 ;;
-    /usr/share/sddm/themes/ml4w/*) return 0 ;;
+    /usr/share/sddm/themes/dotfiles/*) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -572,6 +605,7 @@ fi
 
 check_os
 build_plan
+dedupe_plan
 ((${#PLAN_SRC[@]})) || die "El plan quedó vacío; revisa los componentes, dependencias y el perfil de LibreWolf."
 show_plan
 

@@ -2,18 +2,21 @@
 
 ## Criterio aplicado
 
-Se usó una lista permitida de archivos. No se copiaron carpetas completas de
-configuración. Antes de incluir un archivo se revisó su contenido buscando
-rutas personales, nombre de usuario local, correos, direcciones IP, URLs con
-identificadores, claves, tokens, contraseñas, cookies, sesiones, datos de
-cuentas, identificadores de dispositivo y metadatos de perfil.
+Se partió de una selección revisada de directorios de configuración activos.
+Antes de incluir un archivo se revisó su contenido buscando rutas personales,
+nombre de usuario local, correos, direcciones IP, URLs con identificadores,
+claves, tokens, contraseñas, cookies, sesiones, datos de cuentas,
+identificadores de dispositivo y metadatos de perfil.
+
+Se excluyeron los archivos que no eran necesarios para reconstruir el
+escritorio, aunque estuvieran en esos directorios.
 
 ## Archivos excluidos deliberadamente
 
 - Perfil completo de LibreWolf salvo los tres archivos revisados: bases de datos de inicios de sesión, claves, cookies, historial, formularios, descargas, copias de sesión, marcadores, extensiones, datos de extensiones, sincronización, `prefs.js`, `installs.ini`, `profiles.ini` y metadatos de perfil.
 - `wallpaper.jpg`: imagen local del tema; no se incluye en el repositorio.
 - Marcadores GTK, `btop.conf`, quicklinks, `mimeapps.list`, `user-dirs.dirs` y ajustes que contenían rutas personales.
-- Configuración de monitor, escritorios y fondos de Hyprland por contener datos del equipo y rutas locales.
+- Variantes personalizadas de monitor, escritorios y fondos de Hyprland que contenían datos del equipo o rutas locales; sí se incluyen las variantes genéricas y la configuración por defecto.
 - Logs de sesión, cachés, directorios de aplicaciones de terceros y metadatos `.git` de los repositorios de origen.
 - Imágenes y avatares de SDDM, capturas y artefactos que podían mostrar el escritorio real.
 - `userChrome.css` y `userContent.css` son originales y se incluyen bajo la licencia del tema (`LICENSES/UNLICENSE.txt`).
@@ -28,9 +31,10 @@ cuentas, identificadores de dispositivo y metadatos de perfil.
 
 ## Riesgos restantes
 
-- El clon local de ML4W no conserva historial Git útil; no fue posible generar un diff exacto contra la versión original para separar cada cambio propio. La procedencia se marca de forma conservadora.
+- El clon local de ML4W no conserva historial Git útil; no fue posible generar un diff exacto contra la versión original para separar cada cambio propio. La procedencia se marca de forma conservadora en `CREDITS.md` y `docs/DIFERENCIAS.md`.
 - Algunos componentes dependen de ML4W OS 2.16, QuickShell, Hyprland y SDDM; su funcionamiento en otras versiones no está garantizado.
 - La imagen de fondo local no se incluye; el tema usa transparencia y deja ver el fondo del escritorio.
-- El instalador escribe en rutas reales solo tras confirmación. Crea copias automáticas de los archivos que reemplaza en `.install-state/backups/`, salvo que se indique otra ruta; una ruta externa al repositorio exige autorización explícita.
-- El instalador solo usa la red si el usuario autoriza instalar dependencias con `pacman`; no descarga configuraciones ni envía datos.
+- `install.sh` escribe en rutas reales solo tras confirmación. Crea copias automáticas de los archivos que reemplaza en `.install-state/backups/` o en el directorio indicado; una ruta externa al repositorio exige autorización explícita.
+- `install.sh` no descarga configuraciones ni envía datos. Solo usa la red si el usuario autoriza instalar dependencias con `pacman`.
+- `bootstrap.sh` sí usa la red para descargar el tarball del repositorio desde GitHub y para instalar paquetes oficiales con `pacman`. No descarga configuraciones de otros sitios, no instala helpers de AUR y no envía datos.
 - Ningún navegador ofrece privacidad absoluta. Una VPN, si se usa, es una herramienta opcional útil en ciertos contextos: no garantiza anonimato ni sustituye otras medidas.

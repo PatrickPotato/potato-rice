@@ -1,0 +1,56 @@
+#!/bin/bash
+
+# --- Configuration ---
+# 1. Image Search Directory (RESOLVE PATH FIRST)
+# Use 'realpath' to ensure the path is fully resolved and absolute
+
+# Defaults
+SEARCH_PATH="$HOME/Pictures/wallpapers"
+
+# Load Settings
+if [ -f ~/.config/dotfiles/settings/wallpaper-folder ]; then
+    SEARCH_PATH=$(cat ~/.config/dotfiles/settings/wallpaper-folder)
+fi
+eval SEARCH_PATH="$SEARCH_PATH"
+SEARCH_PATH="$(realpath "$SEARCH_PATH")" 
+
+# --- 2. Find Images (Recursively) ---
+# Added -maxdepth 5 to allow subfolders, and -type f for files only
+LIST=$(find "$SEARCH_PATH" -maxdepth 5 -type f \( \
+    -iname "*.jpg" -o \
+    -iname "*.jpeg" -o \
+    -iname "*.png" -o \
+    -iname "*.webp" -o \
+    -iname "*.gif" \
+\) 2>/dev/null)
+
+# --- 3. UI Selection with fzf and Ueberzug Preview ---
+if [ -z "$LIST" ]; then
+    # Final check for the directory existence itself
+    if [ ! -d "$SEARCH_PATH" ]; then
+        echo "❌ Error: no se encontró el directorio '$SEARCH_PATH'. Créalo."
+        echo ":: Puedes definir tu carpeta de fondos en ~/.config/dotfiles/settings/wallpaper-folder"
+    else
+        echo "❌ Error: no se encontraron imágenes (jpg/png/webp/gif) en $SEARCH_PATH."
+        echo ":: Puedes definir tu carpeta de fondos en ~/.config/dotfiles/settings/wallpaper-folder"
+    fi
+    exit 1
+fi
+
+SELECTED=$(echo "$LIST" | fzf \
+    --style full \
+    --height 70% \
+    --layout reverse \
+    --border \
+    --prompt "🖼️ Selecciona una imagen: " \
+    --header "ENTER para aplicar el fondo" \
+    --preview-window right:50%:wrap
+    )
+# --- 4. Action ---
+if [ -n "$SELECTED" ]; then
+    printf '{"action": "remove", "identifier": "fzf_preview"}\n' > /tmp/fzf-ueberzug.pipe 2>/dev/null
+    
+    # Apply the selected wallpaper
+    "$HOME/.config/dotfiles/scripts/dotfiles-wallpaper" "$SELECTED" >/dev/null 2>&1 &
+    exit 0
+fi

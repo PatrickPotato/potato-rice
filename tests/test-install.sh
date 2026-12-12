@@ -137,20 +137,33 @@ else
   bad "la desinstalación selectiva borró de más o de menos"
 fi
 
-mkdir -p "$TMP/ml4wstate"
+mkdir -p "$TMP/dotfilesstate"
 SYSTEM_CONFIGS_OS_RELEASE="$TMP/os-arch" "$INSTALL" --apply --yes --force \
-  --target "$TMP/ml4w" --state-dir "$TMP/ml4wstate" --component ml4w-scripts >/dev/null
-if [[ -x "$TMP/ml4w/.config/ml4w/scripts/ml4w-wallpaper" ]] \
-  && [[ -x "$TMP/ml4w/.config/ml4w/scripts/ml4w-check-system-updates" ]]; then
-  ok "instala los scripts de ML4W con permisos de ejecución"
+  --target "$TMP/dotfiles" --state-dir "$TMP/dotfilesstate" --component dotfiles-base >/dev/null
+if [[ -x "$TMP/dotfiles/.config/dotfiles/scripts/dotfiles-wallpaper" ]] \
+  && [[ -x "$TMP/dotfiles/.config/dotfiles/scripts/dotfiles-check-system-updates" ]] \
+  && [[ -x "$TMP/dotfiles/.config/dotfiles/listeners.sh" ]] \
+  && [[ -x "$TMP/dotfiles/.config/dotfiles/bin/dotfiles-screenshot" ]] \
+  && [[ -f "$TMP/dotfiles/.config/dotfiles/version.json" ]]; then
+  ok "instala la base de dotfiles con permisos de ejecución"
 else
-  bad "no instaló los scripts de ML4W o perdieron el permiso de ejecución"
+  bad "no instaló la base de dotfiles o perdió el permiso de ejecución"
+fi
+
+mkdir -p "$TMP/rofistate"
+SYSTEM_CONFIGS_OS_RELEASE="$TMP/os-arch" "$INSTALL" --apply --yes --force \
+  --target "$TMP/rofi" --state-dir "$TMP/rofistate" --component rofi-config >/dev/null
+if [[ -f "$TMP/rofi/.config/rofi/config.rasi" ]] \
+  && [[ -f "$TMP/rofi/.config/rofi/config-screenshot.rasi" ]]; then
+  ok "instala los menús Rofi de Hyprland"
+else
+  bad "no instaló los menús Rofi"
 fi
 
 mkdir -p "$TMP/clipstate"
 SYSTEM_CONFIGS_OS_RELEASE="$TMP/os-arch" "$INSTALL" --apply --yes --force \
   --target "$TMP/clip" --state-dir "$TMP/clipstate" --component clipboard >/dev/null
-if [[ -x "$TMP/clip/.config/ml4w/scripts/ml4w-cliphist" ]] \
+if [[ -x "$TMP/clip/.config/dotfiles/scripts/dotfiles-cliphist" ]] \
   && [[ -f "$TMP/clip/.config/rofi/config-cliphist.rasi" ]]; then
   ok "instala el gestor de portapapeles con permisos de ejecución"
 else

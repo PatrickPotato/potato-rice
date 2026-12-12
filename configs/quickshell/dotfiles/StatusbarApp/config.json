@@ -1,0 +1,53 @@
+/*
+Archivo de configuración predeterminado de la barra de estado de Quickshell.
+
+Este archivo documenta los valores integrados (sincronizados con defaultSettings
+en StatusbarWindow.qml). La barra lee un único archivo:
+
+  ~/.config/dotfiles-statusbar/config.json
+
+Se crea vacío la primera vez y se combina con los valores integrados de abajo,
+así que solo necesita contener los valores que quieras cambiar. La barra
+escribe enabled / alwaysExpanded / autohide de vuelta en él.
+*/
+{
+    "bar": {
+        "height": 40,
+        "reservedHeight": 72,
+        "enabled": true,
+        "alwaysExpanded": true,
+        "autohide": false,
+        "hideDelay": 400
+    },
+    "pill": {
+        "collapsedWidth": 0,
+        "expandedWidth": 680,
+        "radius": 12,
+        "animationDuration": 350
+    },
+    "modules": {
+        "left":   ["terminal", "workspaces"],
+        "center": ["launcher", "clock", "swaync"],
+        "right":  ["updates", "battery", "powerprofile", "volume", "systemtray", "logo", "power"]
+    },
+    "border": {
+        "width": 2,
+        "colorTop": "",
+        "colorBottom": ""
+    },
+    "opacity": {
+        "collapsed": 0.6,
+        "expanded": 0.8
+    },
+    "clock": {
+        "format": "HH:mm",
+        "dateFormat": "ddd, dd MMM",
+        "calendarCommand": ""
+    },
+    "workspaces": {
+        "count": 5
+    },
+    "systemtray": {
+        "chip": true
+    }
+}
