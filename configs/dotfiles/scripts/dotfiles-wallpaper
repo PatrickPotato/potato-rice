@@ -136,7 +136,7 @@ run_matugen() {
 
     local bin="matugen"
 
-    info "Running matugen in $mode mode"
+    info "Ejecutando matugen en modo $mode"
     "$bin" image "$IMAGE_PATH" --source-color-index 0 -m "$mode"
     info "Matugen actualizado"
 }

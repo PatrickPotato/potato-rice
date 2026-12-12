@@ -19,7 +19,7 @@ hl.window_rule({
 -- Welcome app
 hl.window_rule({
     name = "dotfiles-welcome-app",
-    match = {title = "Dotfiles Welcome"},
+    match = {title = "Bienvenido a Dotfiles"},
     float = true,
     center = true,
     pin = true,

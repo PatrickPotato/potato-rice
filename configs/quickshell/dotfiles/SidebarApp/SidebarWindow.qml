@@ -331,6 +331,9 @@ PanelWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 contentHeight: mainContentColumn.implicitHeight // Tells ScrollView how tall the inner content truly is
+                // Leave room for the overlay scrollbar so right-aligned icons
+                // (the settings wheels) are not clipped at the panel edge.
+                rightPadding: 12
                 clip: true
 
                 ScrollBar.vertical: ScrollBar {
@@ -344,7 +347,7 @@ PanelWindow {
 
                 ColumnLayout {
                     id: mainContentColumn
-                    width: scrollView.width
+                    width: scrollView.availableWidth
                     spacing: 20
 
                     // --- SLIDERS (Loudness & Brightness) ---
@@ -812,6 +815,7 @@ PanelWindow {
                             Menu {
                                 id: statusbarMenu
                                 y: parent.height
+                                x: parent.width - implicitWidth
                                 implicitWidth: 220
                                 padding: 8
 
@@ -992,6 +996,7 @@ PanelWindow {
                             Menu {
                                 id: dockMenu
                                 y: parent.height
+                                x: parent.width - implicitWidth
                                 implicitWidth: 220
                                 padding: 8
 
@@ -1146,6 +1151,7 @@ PanelWindow {
                             Menu {
                                 id: themeMenu
                                 y: parent.height
+                                x: parent.width - implicitWidth
 
                                 implicitWidth: 220
                                 padding: 8

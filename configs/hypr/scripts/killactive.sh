@@ -19,7 +19,7 @@ fi
 
 # Determine the action based on the window's title
 case "$ACTIVE_TITLE" in
-    "Dotfiles Welcome")
+    "Bienvenido a Dotfiles")
         qs ipc call welcome toggle
         ;;
     "Dotfiles Settings")

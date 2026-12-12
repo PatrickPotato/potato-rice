@@ -9,10 +9,10 @@ if [[ "$1" == "stop" ]]; then
     killall nm-applet
 elif [[ "$1" == "toggle" ]]; then
     if pgrep -x "nm-applet" >/dev/null; then
-        echo "Running"
+        echo "En ejecución"
         killall nm-applet
     else
-        echo "Stopped"
+        echo "Detenido"
         nm-applet --indicator &
     fi
 else

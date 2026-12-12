@@ -381,6 +381,7 @@ PanelWindow {
                     Menu {
                         id: wallpaperMenu
                         y: parent.height
+                        x: parent.width - implicitWidth
                         
                         implicitWidth: 220
                         padding: 8

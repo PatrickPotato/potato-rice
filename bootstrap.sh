@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Instalador de un solo comando para Arch Linux.
 #
-# Uso normal:
-#   curl -fsSL https://raw.githubusercontent.com/PatrickPotato/potato-rice/main/bootstrap.sh | bash
+# Uso normal (revisa el script antes de ejecutarlo):
+#   curl -fsSL -o /tmp/potato-rice-bootstrap.sh \
+#     https://raw.githubusercontent.com/PatrickPotato/potato-rice/main/bootstrap.sh
+#   less /tmp/potato-rice-bootstrap.sh
+#   bash /tmp/potato-rice-bootstrap.sh
 #
 # Con opciones:
-#   curl -fsSL .../bootstrap.sh | bash -s -- --no-sddm
+#   bash /tmp/potato-rice-bootstrap.sh --no-sddm
 #
 # El script descarga el repositorio como tarball (no necesita git), instala las
 # dependencias de los repositorios oficiales y ejecuta install.sh sin preguntas.
@@ -41,7 +44,7 @@ Opciones:
   -h, --help          Mostrar esta ayuda
 
 Ejemplo con opciones:
-  curl -fsSL .../bootstrap.sh | bash -s -- --no-sddm
+  bash /tmp/potato-rice-bootstrap.sh --no-sddm
 EOF
 }
 

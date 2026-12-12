@@ -25,7 +25,7 @@ case "$statusbar" in
         "$HOME/.config/waybar/toggle.sh"
         ;;
     *)
-        echo "Unknown statusbar '$statusbar' in $settings_file" >&2
+        echo "Barra de estado desconocida '$statusbar' en $settings_file" >&2
         exit 1
         ;;
 esac

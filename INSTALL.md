@@ -5,12 +5,19 @@ Hay dos formas de instalar: el instalador de un solo comando para Arch Linux
 archivos de configuración; ninguno recopila ni envía telemetría, credenciales o
 datos personales.
 
-## Instalación con un solo `curl`
+## Instalación con `bootstrap.sh`
 
 En un Arch Linux limpio, con un usuario normal (no root):
 
+> **Seguridad:** `curl ... | bash` ejecuta código remoto sin que puedas revisarlo.
+> Descarga `bootstrap.sh`, revísalo y ejecútalo con `bash`, o usa la instalación
+> manual con `git clone` y `./install.sh`.
+
 ```sh
-curl -fsSL https://raw.githubusercontent.com/PatrickPotato/potato-rice/main/bootstrap.sh | bash
+curl -fsSL -o /tmp/potato-rice-bootstrap.sh \
+  https://raw.githubusercontent.com/PatrickPotato/potato-rice/main/bootstrap.sh
+less /tmp/potato-rice-bootstrap.sh   # revísalo antes de ejecutarlo
+bash /tmp/potato-rice-bootstrap.sh
 ```
 
 `bootstrap.sh`:
@@ -26,16 +33,16 @@ Opciones:
 
 ```sh
 # No instalar ni configurar SDDM
-curl -fsSL .../bootstrap.sh | bash -s -- --no-sddm
+bash /tmp/potato-rice-bootstrap.sh --no-sddm
 
 # No instalar paquetes; solo copiar archivos
-curl -fsSL .../bootstrap.sh | bash -s -- --no-packages
+bash /tmp/potato-rice-bootstrap.sh --no-packages
 
 # Ver el plan sin escribir nada
-curl -fsSL .../bootstrap.sh | bash -s -- --dry-run
+bash /tmp/potato-rice-bootstrap.sh --dry-run
 
 # Elegir otra rama o directorio de descarga
-curl -fsSL .../bootstrap.sh | bash -s -- --ref main --dir ~/.cache/dotfiles-installer
+bash /tmp/potato-rice-bootstrap.sh --ref main --dir ~/.cache/dotfiles-installer
 ```
 
 `bootstrap.sh` no instala helpers de AUR. Si LibreWolf no está en los

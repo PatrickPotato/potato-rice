@@ -13,13 +13,37 @@ ShellRoot {
     // Test IPC tools: qs ipc show
 
     IpcHandler {
-        target: "theme-manager" 
+        target: "theme-manager"
+
         function reload(): void {
             Theme.reloadTheme()
         }
     }
 
-    WelcomeWindow {}
+    IpcHandler {
+        target: "welcome"
+
+        function toggle(): void {
+            welcomeWindow.visible = !welcomeWindow.visible
+        }
+
+        function open(): void {
+            welcomeWindow.visible = true
+        }
+
+        function close(): void {
+            welcomeWindow.visible = false
+        }
+
+        function isOpen(): bool {
+            return welcomeWindow.visible
+        }
+    }
+
+    WelcomeWindow {
+        id: welcomeWindow
+    }
+
     PowerWindow {}
     SidebarWindow {}
     WallpaperWindow {}

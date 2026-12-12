@@ -48,8 +48,15 @@ Las diferencias principales con ML4W están explicadas en
 
 En un Arch Linux limpio, con un usuario normal (no root) y conexión a Internet:
 
+> **Seguridad:** `curl ... | bash` ejecuta código remoto sin que puedas revisarlo.
+> Prefiere clonar el repositorio y ejecutar `./install.sh`, o descarga
+> `bootstrap.sh`, revísalo y ejecútalo con `bash`.
+
 ```sh
-curl -fsSL https://raw.githubusercontent.com/PatrickPotato/potato-rice/main/bootstrap.sh | bash
+curl -fsSL -o /tmp/potato-rice-bootstrap.sh \
+  https://raw.githubusercontent.com/PatrickPotato/potato-rice/main/bootstrap.sh
+less /tmp/potato-rice-bootstrap.sh   # revísalo antes de ejecutarlo
+bash /tmp/potato-rice-bootstrap.sh
 ```
 
 El comando descarga el repositorio como tarball (no necesita `git`), instala los
@@ -60,16 +67,16 @@ Opciones útiles:
 
 ```sh
 # No tocar SDDM ni /etc/sddm.conf
-curl -fsSL .../bootstrap.sh | bash -s -- --no-sddm
+bash /tmp/potato-rice-bootstrap.sh --no-sddm
 
 # Solo copiar archivos; no instalar paquetes
-curl -fsSL .../bootstrap.sh | bash -s -- --no-packages
+bash /tmp/potato-rice-bootstrap.sh --no-packages
 
 # Ver el plan sin escribir nada
-curl -fsSL .../bootstrap.sh | bash -s -- --dry-run
+bash /tmp/potato-rice-bootstrap.sh --dry-run
 ```
 
-`bootstrap.sh` usa `sudo` para `pacman` y para el tema SDDM. No instala helpers
+`bootstrap.sh` usa `sudo` solo para `pacman` y para el tema SDDM. No instala helpers
 de AUR: si LibreWolf no está disponible en los repositorios configurados, se
 omite su perfil y se avisa. Tampoco activa SDDM automáticamente; al final
 muestra el comando para hacerlo.

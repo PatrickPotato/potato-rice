@@ -26,7 +26,7 @@ mkdir -p $CACHE_FOLDER
 if [ ! -f $CACHE_FILE ]; then
     touch $CACHE_FILE
     echo "$DEFAULT_WALLPAPER" > "$CACHE_FILE"
-    info "Cache file created"
+    info "Archivo de caché creado"
 fi
 
 # Start nmapplet
@@ -52,7 +52,7 @@ info "Iniciando Quickshell"
 qs &
 
 # Wait for qs process to be ready, then let IPC initialize
-info "Waiting for Quickshell..."
+info "Esperando a Quickshell..."
 timeout=15
 elapsed=0
 until pgrep -x qs >/dev/null 2>&1; do
@@ -64,7 +64,7 @@ until pgrep -x qs >/dev/null 2>&1; do
     fi
 done
 sleep 0.5
-info "Quickshell ready"
+info "Quickshell listo"
 
 # Apply wallpaper theming on every start — qs is guaranteed ready for IPC calls.
 # Theming (matugen colors, quickshell reload) must always run.
@@ -73,7 +73,7 @@ if [[ -z $(find "$AWWW_CACHE_FOLDER" -mindepth 1 -maxdepth 1 -type f -print -qui
     info "Fondo establecido desde la caché $(cat $CACHE_FILE)"
     ~/.config/dotfiles/scripts/dotfiles-wallpaper "$(cat $CACHE_FILE)" &
 else
-    info "awww cache present, applying theming only for $(cat $CACHE_FILE)"
+    info "Caché de awww presente; aplicando solo el tema para $(cat $CACHE_FILE)"
     ~/.config/dotfiles/scripts/dotfiles-wallpaper "$(cat $CACHE_FILE)" --skip-wallpaper &
 fi
 
@@ -85,14 +85,14 @@ info "Ajustes de Dotfiles iniciados"
 # Start Quickshell Overview
 info "Iniciando la vista general de Quickshell"
 qs -p $HOME/.local/share/quickshell-overview &
-info "Quickshell Overview started"
+info "Vista general de Quickshell iniciada"
 
 # Start Dock
 # External ML4W Dock dependency (https://github.com/mylinuxforwork/ml4w-dock).
 # The upstream name and command are kept intentionally; see CREDITS.md.
 info "Iniciando el dock"
 ml4w-dock start &
-info "Dock started"
+info "Dock iniciado"
 
 # Start Welcome App
 info "Iniciando la aplicación de bienvenida"

@@ -13,6 +13,18 @@ FloatingWindow {
     implicitWidth: 850
     implicitHeight: 550
 
+    // Re-read version.json every time the window is shown, so an update that
+    // happened while the window was hidden is picked up.
+    onVisibleChanged: {
+        if (root.visible)
+            versionFile.reload()
+    }
+
+    // If the compositor closes the window (the X button), make sure the
+    // visibility flag is reset too. Otherwise the next IPC toggle would only
+    // hide an already closed window and it could never be reopened.
+    onClosed: root.visible = false
+
     // --- Guard property for the flatpak app ---
     property bool isHyprlandSettingsInstalled: false
 
@@ -32,20 +44,6 @@ FloatingWindow {
             }
         }
         onLoadFailed: root.version = ""
-    }
-
-    // Re-read version.json every time the window is shown, so an update that
-    // happened while the window was hidden is picked up.
-    onVisibleChanged: {
-        if (root.visible)
-            versionFile.reload()
-    }
-
-    IpcHandler {
-        target: "welcome"
-        function toggle(): void {
-            root.visible = !root.visible
-        }
     }
 
     // --- Check if flatpak is installed when window opens ---
@@ -421,12 +419,12 @@ FloatingWindow {
 
                     Repeater {
                         model: ListModel {
-                            ListElement { keys: "Super + Enter"; desc: "to open the terminal" }
-                            ListElement { keys: "Super + B"; desc: "to open the browser" }
-                            ListElement { keys: "Super + Q"; desc: "to close the active window" }
-                            ListElement { keys: "Super + CTRL + Enter"; desc: "to open the application launcher" }
-                            ListElement { keys: "Super + CTRL + S"; desc: "to open the sidebar" }
-                            ListElement { keys: "Super + CTRL + W"; desc: "to set a wallpaper" }
+                            ListElement { keys: "Super + Enter"; desc: "para abrir la terminal" }
+                            ListElement { keys: "Super + B"; desc: "para abrir el navegador" }
+                            ListElement { keys: "Super + Q"; desc: "para cerrar la ventana activa" }
+                            ListElement { keys: "Super + CTRL + Enter"; desc: "para abrir el lanzador de aplicaciones" }
+                            ListElement { keys: "Super + CTRL + S"; desc: "para abrir la barra lateral" }
+                            ListElement { keys: "Super + CTRL + W"; desc: "para elegir un fondo de pantalla" }
                         }
                         
                         delegate: RowLayout {
@@ -551,7 +549,7 @@ FloatingWindow {
                             rightPadding: 10
                         }
 
-                        onClicked: root.visible = !root.visible
+                        onClicked: root.visible = false
                     }
 
                     // --- NEW TOGGLE BUTTON (Left Side) ---

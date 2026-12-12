@@ -13,11 +13,11 @@ SETTINGS_BASENAME=$(basename "$SETTINGS_FILE")
 if ! command -v inotifywait &> /dev/null
 then
     echo "Error: inotifywait no está instalado."
-    echo "Instala inotify-tools (por ejemplo, sudo apt install inotify-tools en Debian/Ubuntu)."
+    echo "Instálalo con 'sudo pacman -S inotify-tools' en Arch o con el gestor de paquetes de tu distribución."
     exit 1
 fi
 
-echo "Monitoring $SETTINGS_FILE for changes..."
+echo "Vigilando cambios en $SETTINGS_FILE..."
 echo "Pulsa Ctrl+C para detener."
 
 # Function to apply the theme based on the current settings
@@ -81,7 +81,7 @@ apply_theme() {
 # Loop indefinitely, reading output from inotifywait
 inotifywait -m -q -e close_write,moved_to "$SETTINGS_DIR" | while read -r dir events filename; do
     if [[ "$filename" == "$SETTINGS_BASENAME" ]]; then
-        echo "Change detected in $SETTINGS_FILE. Re-applying theme..."
+        echo "Cambio detectado en $SETTINGS_FILE. Reaplicando el tema..."
         apply_theme
     fi
 done
