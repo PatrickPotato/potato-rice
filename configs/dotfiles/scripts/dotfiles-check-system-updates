@@ -5,8 +5,8 @@
 # | |_| | |_) | (_| | (_| | ||  __/\__ \ 
 #  \___/| .__/ \__,_|\__,_|\__\___||___/ 
 #       |_|                              
-#  
-
+#                                     
+                                                                         
 # Check if command exists
 _checkCommandExists() {
     command -v "$1" &> /dev/null
@@ -43,6 +43,10 @@ threshhold_red=100
 
 # Arch
 if _checkCommandExists "pacman"; then
+
+    if ! _checkCommandExists "checkupdates"; then
+        echo ":: checkupdates no está instalado (paquete pacman-contrib)" >&2
+    fi
 
     check_lock_files() {
         local pacman_lock="/var/lib/pacman/db.lck"

@@ -1,7 +1,6 @@
 import Quickshell
 import Quickshell.Wayland
 import QtQuick
-import QtMultimedia
 import qs.CustomTheme
 
 // Pinta un vídeo como fondo de escritorio usando una superficie layer-shell en
@@ -28,11 +27,23 @@ Variants {
 
         required property var modelData
 
-        // La ventana se destruye al detener el vídeo y se vuelve a crear al
-        // activarlo. Reutilizar la misma superficie dejaba el fondo en negro
-        // tras alternar vídeo -> imagen -> vídeo: una instancia nueva arranca
-        // con el decodificador y la superficie limpios.
+        // La superficie solo existe mientras hay un vídeo activo. Al cambiar
+        // de vídeo, LiveWallpaper la desactiva y espera a que este LazyLoader
+        // confirme que el item anterior ha desaparecido antes de crear otro.
         active: LiveWallpaper.active && LiveWallpaper.source !== ""
+
+        property bool surfaceReportedOpen: false
+
+        onItemChanged: {
+            const open = loader.item !== null
+            if (open === loader.surfaceReportedOpen)
+                return
+            loader.surfaceReportedOpen = open
+            if (open)
+                LiveWallpaper.surfaceOpened()
+            else
+                LiveWallpaper.surfaceClosed()
+        }
 
         PanelWindow {
             id: wallpaperWindow
@@ -54,16 +65,12 @@ Variants {
                 bottom: true
             }
 
-            Video {
+            WallpaperVideo {
                 id: video
                 anchors.fill: parent
 
                 source: LiveWallpaper.source !== ""
                     ? root.fileUrl(LiveWallpaper.source) : ""
-                loops: MediaPlayer.Infinite
-                muted: true
-                autoPlay: true
-                fillMode: VideoOutput.PreserveAspectCrop
 
                 // En algunos backends autoPlay no basta cuando la fuente llega
                 // después de crear la superficie; al detectarse el flujo de

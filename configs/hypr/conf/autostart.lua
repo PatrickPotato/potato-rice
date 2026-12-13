@@ -5,7 +5,10 @@ hl.on("hyprland.start", function ()
     local wallpaper_app = "quickshell"
     local f = io.open(HOME .. "/.config/dotfiles/settings/wallpaper-app", "r")
     if f then
-        wallpaper_app = f:read("*l"):match("^%s*(.-)%s*$")
+        local line = f:read("*l")
+        if line then
+            wallpaper_app = line:match("^%s*(.-)%s*$")
+        end
         f:close()
     end
 
@@ -37,7 +40,7 @@ hl.on("hyprland.start", function ()
     end
 
     -- Autostart scripts
-    hl.exec_cmd("~/.config/dotfiles/scripts/dotfiles-autostart > ~/.mydotfiles/dotfiles-autostart.log 2>&1")
+    hl.exec_cmd("mkdir -p \"$HOME/.cache/dotfiles\" && ~/.config/dotfiles/scripts/dotfiles-autostart > \"$HOME/.cache/dotfiles/autostart.log\" 2>&1")
 
     -- Automount removable drives
     hl.exec_cmd("udiskie --automount --no-notify")

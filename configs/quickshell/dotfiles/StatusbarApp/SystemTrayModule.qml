@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.SystemTray
 import QtQuick
 import QtQuick.Layouts
@@ -18,6 +19,11 @@ Rectangle {
     // background to a light palette. The chip restores the dark substrate
     // they expect, under every icon, whatever its source.
     property bool chip: true
+
+    // Estado de grabación de OBS, consultado periódicamente a través de
+    // obs-websocket. Mientras está activo, el icono de OBS del sistema se
+    // sustituye por un punto rojo; al terminar, el punto desaparece.
+    property bool obsRecording: false
 
     // Padding between the icon row and the chip edge. Held at the same value
     // in both palettes — the plate is only painted in light mode, but
@@ -70,6 +76,8 @@ Rectangle {
                 id: trayItem
                 required property var modelData
 
+                readonly property bool isObs: String(modelData.id || "").toLowerCase() === "obs"
+
                 implicitWidth: 20
                 implicitHeight: 20
                 Layout.alignment: Qt.AlignVCenter
@@ -79,6 +87,7 @@ Rectangle {
 
                 Image {
                     anchors.centerIn: parent
+                    visible: !(trayItem.isObs && tray.obsRecording)
                     // Ascendara registers a generic Chromium StatusNotifierItem
                     // (id "chrome_status_icon_1", empty title) and only identifies
                     // itself in the tooltip title. Match every field the SNI can
@@ -101,6 +110,17 @@ Rectangle {
                     sourceSize.width: 18
                     sourceSize.height: 18
                     fillMode: Image.PreserveAspectFit
+                }
+
+                // Mientras OBS graba, su icono se sustituye por un punto rojo.
+                Rectangle {
+                    visible: trayItem.isObs && tray.obsRecording
+                    anchors.centerIn: parent
+                    width: 10
+                    height: 10
+                    radius: width / 2
+                    color: "#e01b24"
+                    antialiasing: true
                 }
 
                 onClicked: (mouse) => {
@@ -126,6 +146,31 @@ Rectangle {
                 }
             }
         }
+    }
+
+    // Consulta el estado real de OBS (también si la grabación se inició desde
+    // la propia ventana de OBS). El proceso permanece en ejecución y emite
+    // "1" o "0" cuando cambia el estado de grabación.
+    Process {
+        id: obsStatus
+        command: ["python3", Quickshell.env("HOME") + "/.config/hypr/scripts/capturadora.py", "--watch-obs-status"]
+        running: true
+        stdout: SplitParser {
+            onRead: data => {
+                tray.obsRecording = data.trim() === "1"
+            }
+        }
+        onExited: function(code) {
+            tray.obsRecording = false
+            obsStatusRestart.restart()
+        }
+    }
+
+    Timer {
+        id: obsStatusRestart
+        interval: 3000
+        repeat: false
+        onTriggered: obsStatus.running = true
     }
 }
 

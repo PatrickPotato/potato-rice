@@ -7,23 +7,32 @@
 #
 
 dotfiles_cache_folder="$HOME/.cache/dotfiles"
+flag_file="$dotfiles_cache_folder/wallpaper-automation"
+pid_file="$dotfiles_cache_folder/wallpaper-automation.pid"
+
+mkdir -p "$dotfiles_cache_folder"
 
 # Notifications
 source "$HOME/.config/dotfiles/scripts/dotfiles-notification-handler"
 APP_NAME="Waypaper"
 NOTIFICATION_ICON="preferences-desktop-wallpaper-symbolic"
 
-sec=$(cat ~/.config/dotfiles/settings/wallpaper-automation)
+sec=$(cat "$HOME/.config/dotfiles/settings/wallpaper-automation" 2>/dev/null || true)
+if ! [[ "$sec" =~ ^[0-9]+$ ]] || [ "$sec" -le 0 ]; then
+    sec=300
+fi
+
 _setWallpaperRandomly() {
     while true; do
-        $HOME/.config/dotfiles/scripts/dotfiles-wallpaper --random
+        "$HOME/.config/dotfiles/scripts/dotfiles-wallpaper" --random
         echo ":: Próximo fondo en $sec segundos..."
-        sleep $sec
+        sleep "$sec"
     done
 }
 
-if [ ! -f $dotfiles_cache_folder/wallpaper-automation ]; then
-    touch $dotfiles_cache_folder/wallpaper-automation
+if [ ! -f "$flag_file" ]; then
+    touch "$flag_file"
+    echo $$ > "$pid_file"
     echo ":: Iniciando la automatización de fondos"
     notify_user \
         --a "${APP_NAME}" \
@@ -31,12 +40,18 @@ if [ ! -f $dotfiles_cache_folder/wallpaper-automation ]; then
         --m "Automatización de fondos iniciada.\nEl fondo cambiará cada $sec segundos."
     _setWallpaperRandomly
 else
-    rm $dotfiles_cache_folder/wallpaper-automation
+    rm -f "$flag_file"
     notify_user \
         --a "${APP_NAME}" \
         --i "${NOTIFICATION_ICON}" \
         --m "Automatización de fondos detenida."
-    echo ":: Proceso de automatización de fondos $wp detenido"
-    wp=$(pgrep -f dotfiles-wallpaper-automation)
-    kill -KILL $wp
+
+    if [ -f "$pid_file" ]; then
+        wp="$(cat "$pid_file" 2>/dev/null || true)"
+        if [ -n "$wp" ] && [ "$wp" != "$$" ] && kill -0 "$wp" 2>/dev/null; then
+            kill "$wp" 2>/dev/null || true
+            echo ":: Proceso de automatización de fondos $wp detenido"
+        fi
+        rm -f "$pid_file"
+    fi
 fi

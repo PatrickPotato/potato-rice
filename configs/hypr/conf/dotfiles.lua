@@ -114,6 +114,14 @@ hl.window_rule({
     size = "600 400"
 })
 
+-- Capturadora de pantalla (capturas y grabación OBS)
+hl.window_rule({
+    name = "capturadora",
+    match = {class = "org.patrick.capturadora"},
+    float = true,
+    center = true
+})
+
 -- GTK File and Folder Picker
 hl.window_rule({
     name = "xdg-desktop-portal-gtk",

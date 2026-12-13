@@ -9,6 +9,6 @@
 # Toggle the autohide of the Quickshell statusbar of the dotfiles. The statusbar owns
 # the file write, so this only flips the "autohide" flag via IPC; the change is
 # persisted into the statusbar's settings file
-# (~/.config/dotfiles-statusbar/config.json) by the statusbar itself.
+# (~/.config/dotfiles/settings/statusbar.json) by the statusbar itself.
 
 qs ipc call statusbar autohideToggle

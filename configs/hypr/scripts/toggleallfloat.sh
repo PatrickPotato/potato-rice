@@ -6,7 +6,7 @@
 # /_/   \_\_|_|_| |_|\___/ \__,_|\__|
 #
 
-hyprctl dispatch workspaceopt allfloat
+"$HOME/.config/dotfiles/scripts/dotfiles-toggle-allfloat"
 
 # Notifications
 source "$HOME/.config/dotfiles/scripts/dotfiles-notification-handler"

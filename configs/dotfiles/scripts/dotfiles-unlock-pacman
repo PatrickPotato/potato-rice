@@ -1,6 +1,12 @@
 #!/bin/bash
 sleep 1
 if [ -f /var/lib/pacman/db.lck ]; then
+    if pgrep -x pacman >/dev/null 2>&1 \
+        || pgrep -x paru >/dev/null 2>&1 \
+        || pgrep -x yay >/dev/null 2>&1; then
+        echo ":: Hay una transacción de pacman en curso; no se elimina db.lck"
+        exit 1
+    fi
     sudo rm /var/lib/pacman/db.lck
     echo ":: Desbloqueo completado"
 else

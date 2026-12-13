@@ -12,9 +12,26 @@ info() { echo -e "${GREEN}[INFO]${NC} $1" >&2; }
 warn() { echo -e "${YELLOW}[WARN]${NC} $1" >&2; }
 error() { echo -e "${RED}[ERROR]${NC} $1" >&2; }
 
-if [ -d $CACHE_FOLDER ]; then
-    rm  -rf $CACHE_FOLDER
-    mkdir -p $CACHE_FOLDER
-    info "Restaurando el fondo predeterminado"
-    $HOME/.config/dotfiles/scripts/dotfiles-wallpaper $HOME/.config/dotfiles/wallpapers/default.jpg
+if [ -d "$CACHE_FOLDER" ]; then
+    current="$(cat "$CACHE_FOLDER/current_wallpaper" 2>/dev/null || true)"
+
+    # Remove only the generated image artifacts. Flags such as
+    # wallpaper-automation or toggle_animation, and current_wallpaper itself,
+    # must be preserved.
+    find "$CACHE_FOLDER" -maxdepth 1 -type f \
+        \( -name 'image_variants*' -o -name 'blurred_wallpaper.png' \
+           -o -name 'square_wallpaper.png' -o -name '*.rasi' \) \
+        -delete 2>/dev/null || true
+
+    # Effect caches are named "<effect>-<original-basename>".
+    if [ -n "$current" ]; then
+        base="$(basename "$current")"
+        find "$CACHE_FOLDER" -maxdepth 1 -type f -name "*-$base" \
+            -delete 2>/dev/null || true
+    fi
+
+    info "Caché de imágenes eliminada"
+    [ -z "$current" ] && current="$HOME/.config/dotfiles/wallpapers/default.jpg"
+    info "Restaurando el fondo -> $current"
+    "$HOME/.config/dotfiles/scripts/dotfiles-wallpaper" "$current"
 fi

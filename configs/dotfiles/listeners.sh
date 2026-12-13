@@ -15,7 +15,6 @@ LISTENERS["low-bat-notification"]="$HOME/.config/dotfiles/listeners/low-bat-noti
 # Function to start a specific listener script
 start_listener() {
     local script_name="$1"
-    local init_flag="$2" # New argument for initialization flag
     local script_path="${LISTENERS[$script_name]}"
 
     if [ -z "$script_path" ]; then
@@ -43,7 +42,7 @@ start_listener() {
 
     # Start the script in the background using nohup to detach it from the terminal
     # Redirect stdout and stderr to /dev/null to prevent nohup.out files
-    nohup "$script_path" "$init_flag" >/dev/null 2>&1 &
+    nohup "$script_path" >/dev/null 2>&1 &
     echo "Listener '$script_name' iniciado correctamente."
 }
 
@@ -136,7 +135,7 @@ case "$1" in
     restart_listener "$2"
     ;;
 *)
-    echo "Uso: $0 [--startall | --stopall | --restartall | --startall-init | --start <nombre_del_listener> | --stop <nombre_del_listener> | --restart <nombre_del_listener> | --start-init <nombre_del_listener>]"
+    echo "Uso: $0 [--startall | --stopall | --restartall | --start <nombre_del_listener> | --stop <nombre_del_listener> | --restart <nombre_del_listener>]"
     echo ""
     echo "Listeners registrados:"
     for key in "${!LISTENERS[@]}"; do

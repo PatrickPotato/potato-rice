@@ -28,5 +28,5 @@ case "$ACTIVE_TITLE" in
     *)
         # Updated for Hyprland 0.55+ Lua dispatcher syntax
         hyprctl dispatch 'hl.dsp.window.close()'
-	;;    *)
+        ;;
 esac

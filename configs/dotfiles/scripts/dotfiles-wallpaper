@@ -42,6 +42,8 @@ BLUR_RES="${DOTFILES_BLUR_RESOLUTION:-1920x1080}"
 SQUARE_SIZE="${DOTFILES_SQUARE_SIZE:-560}"
 SETTINGS_WAYBAR_DISABLED="$HOME/.config/dotfiles/settings/waybar-disabled"
 SETTINGS_PALETTE="$HOME/.config/dotfiles/settings/theme-palette"
+COLORS_JSON="$HOME/.config/dotfiles/colors/colors.json"
+ADAPTIVE_JSON="$HOME/.config/dotfiles/colors/adaptive-palette.json"
 
 # ============================================================
 # Logging
@@ -87,12 +89,20 @@ send_notification() {
 }
 
 apply_effect() {
-    [ -f "$SETTINGS_WALLPAPER_EFFECT" ] || return
-    EFFECT=$(cat "$SETTINGS_WALLPAPER_EFFECT")
-    [ "$EFFECT" = "off" ] && return
+    # Respect an explicit --effect; only fall back to the saved setting when
+    # the caller did not ask for a specific effect.
+    if [ -z "$EFFECT" ] && [ -f "$SETTINGS_WALLPAPER_EFFECT" ]; then
+        EFFECT=$(cat "$SETTINGS_WALLPAPER_EFFECT")
+    fi
+    if [ -z "$EFFECT" ] || [ "$EFFECT" = "off" ]; then
+        return
+    fi
     info "Aplicando efecto de fondo: $EFFECT"
     local cached="$CACHE_FOLDER/$EFFECT-$(basename "$IMAGE_PATH")"
-    [ ! -f "$cached" ] && cp "$IMAGE_PATH" "$cached"
+    # Always start from the original image. Reusing an existing cached file
+    # would apply the effect again on top of the previous result (e.g. the blur
+    # would get stronger on every restart).
+    cp -f "$IMAGE_PATH" "$cached"
     IMAGE_PATH="$cached"
     source "$HOME/.config/hypr/effects/wallpaper/$EFFECT"
 }
@@ -150,6 +160,12 @@ run_matugen() {
 
     info "Ejecutando matugen en modo $mode"
     "$bin" image "$source_path" --source-color-index 0 -m "$mode"
+    # Conserva una instantánea de la paleta adaptativa para que el selector
+    # pueda ofrecerla como una paleta manual («Del fondo»).
+    if [ -s "$COLORS_JSON" ]; then
+        mkdir -p "$(dirname "$ADAPTIVE_JSON")"
+        cp "$COLORS_JSON" "$ADAPTIVE_JSON"
+    fi
     info "Matugen actualizado"
 }
 
@@ -338,7 +354,25 @@ if [[ -z "$IMAGE_PATH" ]]; then
 fi
 
 if [[ ! -f "$IMAGE_PATH" ]]; then
-    error "El archivo de imagen no existe -> $IMAGE_PATH"; exit 1
+    # The bundled default may be absent (fresh install, or the cache was
+    # cleared). Fall back to the first image in the configured folder so the
+    # desktop never ends up without a wallpaper.
+    fallback_folder="$HOME/Pictures/Wallpapers"
+    if [ -f "$SETTINGS_WALLPAPER_FOLDER" ]; then
+        raw_folder="$(cat "$SETTINGS_WALLPAPER_FOLDER")"
+        raw_folder="${raw_folder//\$HOME/$HOME}"
+        raw_folder="${raw_folder//\~/$HOME}"
+        [ -d "$raw_folder" ] && fallback_folder="$raw_folder"
+    fi
+    fallback_image="$(find "$fallback_folder" -maxdepth 1 -type f \
+        \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) \
+        2>/dev/null | shuf -n 1)"
+    if [ -n "$fallback_image" ]; then
+        warn "El fondo predeterminado no existe; usando -> $fallback_image"
+        IMAGE_PATH="$fallback_image"
+    else
+        error "El archivo de imagen no existe -> $IMAGE_PATH (y no hay imágenes en $fallback_folder)"; exit 1
+    fi
 fi
 
 IMAGE_PATH="$(realpath "$IMAGE_PATH")"
@@ -358,12 +392,13 @@ mkdir -p "$CACHE_FOLDER"
 echo "$IMAGE_PATH" > "$CACHE_FILE"
 info "Caché actualizada: $IMAGE_PATH"
 
-# Paleta fija (Gris/Negra/Negro puro): el fondo puede cambiar, pero el tema no
-# se recalcula desde él. La elección la guarda dotfiles-palette.
+# Paleta fija (Color sólido, o los antiguos Gris/Negra/Negro puro): el fondo
+# puede cambiar, pero el tema no se recalcula desde él. La elección la guarda
+# dotfiles-palette.
 PALETTE_MODE="adaptive"
 if [ -f "$SETTINGS_PALETTE" ]; then
     case "$(tr -d '[:space:]' < "$SETTINGS_PALETTE")" in
-        gris|negra|pureblack) PALETTE_MODE="$(tr -d '[:space:]' < "$SETTINGS_PALETTE")" ;;
+        solid|fondo|gris|negra|pureblack) PALETTE_MODE="$(tr -d '[:space:]' < "$SETTINGS_PALETTE")" ;;
     esac
 fi
 

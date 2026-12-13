@@ -1,19 +1,23 @@
 #!/usr/bin/env bash
 
 # Paletas del escritorio:
-#   adaptive  -> calcula los colores desde el fondo actual (imagen o vídeo)
-#   gris      -> monocromo oscuro con acentos neutros
-#   negra     -> fondo casi negro con acentos discretos
-#   pureblack -> negro puro (#000000) para pantallas OLED
+#   adaptive -> calcula los colores desde el fondo actual (imagen o vídeo)
+#   solid    -> genera una paleta manual a partir de un color base
 #
-# La elección se guarda en settings/theme-palette. Mientras sea gris, negra o
-# pureblack, dotfiles-wallpaper y gtk-theme-switcher dejan de recalcular el tema
-# desde el fondo; al volver a adaptive se recalcula de inmediato.
+# Los antiguos modos fondo/gris/negra/pureblack se mantienen en la CLI por
+# compatibilidad, pero el selector ya no los muestra: ahora trabaja con colores.
+#
+# La elección se guarda en settings/theme-palette y el color base en
+# settings/theme-color. Mientras el modo sea solid, dotfiles-wallpaper y
+# gtk-theme-switcher dejan de recalcular el tema desde el fondo; al volver a
+# adaptive se recalcula de inmediato.
 
 set -u
 
 SETTINGS_DIR="$HOME/.config/dotfiles/settings"
 MODE_FILE="$SETTINGS_DIR/theme-palette"
+COLOR_FILE="$SETTINGS_DIR/theme-color"
+DEFAULT_COLOR="#e53935"
 COLORS_JSON="$HOME/.config/dotfiles/colors/colors.json"
 ADAPTIVE_JSON="$HOME/.config/dotfiles/colors/adaptive-palette.json"
 CACHE_FILE="$HOME/.cache/dotfiles/current_wallpaper"
@@ -31,21 +35,31 @@ error() { echo -e "${RED}[ERROR]${NC} $1" >&2; }
 
 usage() {
     cat >&2 <<EOF
-Uso: dotfiles-palette [adaptive|gris|negra|pureblack|apply|status]
+Uso: dotfiles-palette [adaptive|solid <#rrggbb>|apply|status]
 
-  adaptive   Vuelve a calcular la paleta desde el fondo actual.
-  gris       Aplica la paleta Gris (monocromo oscuro).
-  negra      Aplica la paleta Negra (fondo casi negro).
-  pureblack  Aplica la paleta Negro puro (fondo #000000, ideal para OLED).
-  apply      Reaplica la paleta guardada sin cambiar la elección.
-  status     Muestra la paleta guardada.
+  adaptive         Vuelve a calcular la paleta desde el fondo actual.
+  solid <#rrggbb>  Genera una paleta manual desde ese color base.
+  apply            Reaplica la paleta guardada sin cambiar la elección.
+  status           Muestra el modo guardado.
+
+Compatibilidad: fondo, gris, negra y pureblack siguen funcionando desde la
+terminal, pero ya no aparecen en el selector.
 EOF
 }
 
 normalize_mode() {
     case "$1" in
-        adaptive|gris|negra|pureblack) printf '%s\n' "$1" ;;
+        adaptive|solid|fondo|gris|negra|pureblack) printf '%s\n' "$1" ;;
         *) printf 'adaptive\n' ;;
+    esac
+}
+
+normalize_color() {
+    case "$1" in
+        \#[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F])
+            printf '%s\n' "$1" | tr '[:upper:]' '[:lower:]'
+            ;;
+        *) printf '%s\n' "$DEFAULT_COLOR" ;;
     esac
 }
 
@@ -60,6 +74,19 @@ read_mode() {
 write_mode() {
     mkdir -p "$SETTINGS_DIR" || return 1
     printf '%s\n' "$1" > "$MODE_FILE"
+}
+
+read_color() {
+    if [ -f "$COLOR_FILE" ]; then
+        normalize_color "$(tr -d '[:space:]' < "$COLOR_FILE")"
+    else
+        printf '%s\n' "$DEFAULT_COLOR"
+    fi
+}
+
+write_color() {
+    mkdir -p "$SETTINGS_DIR" || return 1
+    printf '%s\n' "$1" > "$COLOR_FILE"
 }
 
 reload_waybar() {
@@ -120,6 +147,73 @@ apply_static() {
     reload_consumers
 }
 
+apply_color() {
+    local color
+    color="$(normalize_color "$1")"
+
+    local bin="matugen"
+    command -v "$bin" >/dev/null 2>&1 || {
+        error "matugen no está instalado; no se puede aplicar el color."
+        return 1
+    }
+
+    info "Generando paleta desde el color $color"
+    case "$color" in
+        # El esquema tonal no puede extraer un matiz útil de un gris neutro.
+        # Para negro y gris se usa monocromo y así el resultado coincide con
+        # el color elegido: negro puro o gris oscuro.
+        "#000000")
+            if ! "$bin" color hex '#8a8a8a' --type scheme-monochrome \
+                    -m dark --lightness-dark -0.1; then
+                error "No se pudo generar la paleta desde $color."
+                return 1
+            fi
+            ;;
+        "#757575")
+            if ! "$bin" color hex '#8a8a8a' --type scheme-monochrome \
+                    -m dark --lightness-dark 0.10; then
+                error "No se pudo generar la paleta desde $color."
+                return 1
+            fi
+            ;;
+        *)
+            if ! "$bin" color hex "$color" --type scheme-tonal-spot -m dark; then
+                error "No se pudo generar la paleta desde $color."
+                return 1
+            fi
+            ;;
+    esac
+    reload_consumers
+}
+
+snapshot_adaptive() {
+    if [ ! -s "$COLORS_JSON" ]; then
+        warn "No hay una paleta adaptativa que guardar todavía."
+        return 1
+    fi
+    mkdir -p "$(dirname "$ADAPTIVE_JSON")" || return 1
+    cp "$COLORS_JSON" "$ADAPTIVE_JSON"
+}
+
+apply_snapshot() {
+    local bin="matugen"
+    if [ ! -s "$ADAPTIVE_JSON" ]; then
+        error "No hay una paleta adaptativa guardada. Elige Adaptativa primero."
+        return 1
+    fi
+    command -v "$bin" >/dev/null 2>&1 || {
+        error "matugen no está instalado; no se puede aplicar la paleta."
+        return 1
+    }
+
+    info "Aplicando la paleta adaptativa guardada"
+    if ! "$bin" json "$ADAPTIVE_JSON"; then
+        error "No se pudo aplicar la paleta guardada."
+        return 1
+    fi
+    reload_consumers
+}
+
 apply_adaptive() {
     local wallpaper
     wallpaper="$(cat "$CACHE_FILE" 2>/dev/null || true)"
@@ -136,22 +230,40 @@ apply_adaptive() {
     info "Recalculando la paleta desde el fondo actual"
     # --skip-wallpaper conserva el fondo y reutiliza toda la tubería de matugen
     # (incluida la extracción de un fotograma si el fondo es un vídeo).
-    "$WALLPAPER_SCRIPT" "$wallpaper" --skip-wallpaper
+    if ! "$WALLPAPER_SCRIPT" "$wallpaper" --skip-wallpaper; then
+        return 1
+    fi
+    # Guarda una copia para poder recuperar esta misma paleta manualmente.
+    snapshot_adaptive || warn "No se pudo guardar la paleta adaptativa."
 }
 
 apply_current() {
     local mode
     mode="$(read_mode)"
     case "$mode" in
+        solid) apply_color "$(read_color)" ;;
+        fondo) apply_snapshot ;;
         gris|negra|pureblack) apply_static "$mode" ;;
         *) apply_adaptive ;;
     esac
 }
 
 set_mode() {
-    local mode previous
+    local mode previous previous_color color
     mode="$(normalize_mode "$1")"
     previous="$(read_mode)"
+    previous_color="$(read_color)"
+
+    case "$mode" in
+        solid) color="$(normalize_color "${2:-$previous_color}")" ;;
+    esac
+
+    # Antes de abandonar el modo adaptativo se guarda una copia exacta de la
+    # paleta actual. Se usa como vista previa de la tarjeta Adaptativa y deja
+    # abierta la posibilidad de recuperarla desde la CLI.
+    if [ "$previous" = "adaptive" ] && [ "$mode" != "adaptive" ]; then
+        snapshot_adaptive || warn "No se pudo guardar la paleta adaptativa."
+    fi
 
     # Se escribe antes de aplicar porque dotfiles-wallpaper consulta el archivo
     # para decidir si debe recalcular el tema. Si la aplicación falla se
@@ -161,10 +273,30 @@ set_mode() {
         error "No se pudo guardar la paleta en $MODE_FILE"
         return 1
     }
+    if [ "$mode" = "solid" ]; then
+        write_color "$color" || {
+            error "No se pudo guardar el color en $COLOR_FILE"
+            write_mode "$previous" || true
+            return 1
+        }
+    fi
 
     case "$mode" in
         adaptive)
             if ! apply_adaptive; then
+                write_mode "$previous" || true
+                return 1
+            fi
+            ;;
+        solid)
+            if ! apply_color "$color"; then
+                write_mode "$previous" || true
+                write_color "$previous_color" || true
+                return 1
+            fi
+            ;;
+        fondo)
+            if ! apply_snapshot; then
                 write_mode "$previous" || true
                 return 1
             fi
@@ -183,8 +315,11 @@ set_mode() {
 }
 
 case "${1:-}" in
-    adaptive|gris|negra|pureblack)
+    adaptive|fondo|gris|negra|pureblack)
         set_mode "$1"
+        ;;
+    solid|color)
+        set_mode solid "${2:-}"
         ;;
     apply)
         apply_current

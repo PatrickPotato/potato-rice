@@ -36,7 +36,7 @@ window_addresses=$(hyprctl clients -j | jq -r ".[] | select(.workspace.id == $cu
 # Move each window to the target workspace
 for address in $window_addresses; do
     log_message "Moviendo la ventana $address al escritorio $target_workspace"
-    hyprctl dispatch "hl.dsp.window.move({ workspace = \"$target_workspace\", silent = true, window = \"address:$address\" })"
+    hyprctl dispatch "hl.dsp.window.move({ workspace = \"$target_workspace\", follow = false, window = \"address:$address\" })"
 done
 
 log_message "Ventanas movidas"

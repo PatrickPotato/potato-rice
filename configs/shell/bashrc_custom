@@ -1,2 +1,6 @@
-set +o history
-unset HISTFILE
+# Personalizaciones locales de bash (se carga desde ~/.bashrc)
+#
+# El historial de bash se deja activado. Si en algún momento quieres
+# desactivarlo, descomenta estas dos líneas:
+# set +o history
+# unset HISTFILE

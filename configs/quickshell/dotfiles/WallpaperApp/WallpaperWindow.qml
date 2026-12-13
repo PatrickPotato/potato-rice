@@ -159,6 +159,30 @@ PanelWindow {
         }
     }
 
+    // Última imagen estática aplicada. Se conserva como fondo de retorno
+    // mientras se reproducen vídeos; cambiar de vídeo no la reemplaza.
+    property string currentWallpaperCacheFile:
+        Quickshell.env("HOME") + "/.cache/dotfiles/current_wallpaper"
+
+    FileView {
+        id: currentWallpaperCache
+        path: Qt.url(root.currentWallpaperCacheFile)
+        blockLoading: true
+        watchChanges: true
+        onLoaded: root.rememberCurrentImage(this.text())
+        onFileChanged: {
+            this.reload()
+            root.rememberCurrentImage(this.text())
+        }
+    }
+
+    function rememberCurrentImage(value): void {
+        const path = (value || "").trim()
+        if (path === "" || root.isVideoPath(path))
+            return
+        LiveWallpaper.rememberImage(path)
+    }
+
     // --- LIVE WALLPAPER / VÍDEO ---
     // awww aplica imágenes y GIF; para vídeo general se usa una superficie de
     // Quickshell en la capa Background con QtMultimedia (ver
@@ -316,6 +340,8 @@ PanelWindow {
     function applyImage(path): void {
         if (!path || path === "")
             return
+        // Esta pasa a ser la imagen de retorno para futuros cambios de vídeo.
+        LiveWallpaper.rememberImage(path)
         // Al volver a una imagen se detiene el vídeo para que awww quede visible.
         LiveWallpaper.stop()
 
@@ -342,7 +368,10 @@ PanelWindow {
     function applyVideo(path): void {
         if (!path || path === "")
             return
-        // El vídeo se reproduce en la capa Background de Quickshell.
+
+        // La transición es automática: LiveWallpaper detiene el vídeo actual,
+        // espera a que se cierre su superficie (dejando visible la imagen de
+        // retorno) y solo después arranca el vídeo seleccionado.
         LiveWallpaper.play(path)
 
         // La paleta se extrae de un fotograma del vídeo con ffmpeg dentro de
@@ -563,31 +592,6 @@ PanelWindow {
             font.pixelSize: 14
             verticalAlignment: Text.AlignVCenter
             leftPadding: dotfilesCheckBox.indicator.width + dotfilesCheckBox.spacing
-        }
-    }
-
-    component WallpaperActionButton: Button {
-        id: actionButton
-
-        implicitHeight: 28
-        implicitWidth: Math.max(70, actionLabel.implicitWidth + 20)
-
-        background: Rectangle {
-            radius: 7
-            color: actionButton.hovered ? Theme.primary : "transparent"
-            border.width: 1
-            border.color: Theme.primary
-        }
-
-        contentItem: Text {
-            id: actionLabel
-            text: actionButton.text
-            color: actionButton.hovered ? Theme.background : Theme.primary
-            font.family: Theme.fontFamily
-            font.pixelSize: 12
-            font.bold: true
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
         }
     }
 
@@ -888,75 +892,6 @@ PanelWindow {
                 implicitHeight: 1
                 color: Theme.primary
                 opacity: 0.3 
-            }
-
-            // --- LIVE WALLPAPER STATUS ---
-            // El vídeo sigue reproduciéndose con este panel cerrado (es el
-            // fondo del escritorio). Este aviso permite detenerlo y volver al
-            // fondo estático, o descartar un error de reproducción.
-            Rectangle {
-                id: liveWallpaperBanner
-
-                readonly property bool running: LiveWallpaper.active
-                readonly property bool hasError: LiveWallpaper.lastError !== ""
-
-                visible: running || hasError
-                Layout.fillWidth: true
-                Layout.preferredHeight: visible ? 56 : 0
-                radius: 8
-                color: Theme.surface_container
-                border.width: 1
-                border.color: hasError
-                    ? Theme.error
-                    : Qt.rgba(Theme.primary.r, Theme.primary.g,
-                        Theme.primary.b, 0.35)
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: 10
-                    spacing: 10
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: liveWallpaperBanner.running
-                                ? "Fondo animado activo"
-                                : "Vídeo no disponible"
-                            color: Theme.on_background
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 13
-                            font.bold: true
-                            elide: Text.ElideRight
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: liveWallpaperBanner.running
-                                ? LiveWallpaper.fileName
-                                    + " · detener vuelve al fondo estático"
-                                : LiveWallpaper.lastError
-                            color: Theme.on_background
-                            opacity: 0.65
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 10
-                            elide: Text.ElideRight
-                        }
-                    }
-
-                    WallpaperActionButton {
-                        text: liveWallpaperBanner.running ? "Detener" : "Descartar"
-                        Accessible.name: text
-                        onClicked: {
-                            if (liveWallpaperBanner.running)
-                                LiveWallpaper.stop()
-                            else
-                                LiveWallpaper.lastError = ""
-                        }
-                    }
-                }
             }
 
             // --- ERROR MSG FOR EMPTY OR INVALID DIRECTORY ---

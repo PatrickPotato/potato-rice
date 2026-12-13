@@ -30,12 +30,14 @@ apply_theme() {
 
     MATUGEN_BIN="matugen"
     PALETTE_FILE="$HOME/.config/dotfiles/settings/theme-palette"
+    COLORS_JSON="$HOME/.config/dotfiles/colors/colors.json"
+    ADAPTIVE_JSON="$HOME/.config/dotfiles/colors/adaptive-palette.json"
 
     # Las paletas fijas no dependen del fondo ni del modo claro/oscuro de GTK.
     if [ -f "$PALETTE_FILE" ]; then
         PALETTE_MODE="$(tr -d '[:space:]' < "$PALETTE_FILE")"
         case "$PALETTE_MODE" in
-            gris|negra|pureblack)
+            solid|fondo|gris|negra|pureblack)
                 echo "Paleta fija '$PALETTE_MODE' activa; se omite el recálculo desde GTK."
                 return 0
                 ;;
@@ -54,6 +56,10 @@ apply_theme() {
     if [[ "$THEME_PREF" == "1" || "$THEME_PREF" == "true" ]]; then
         echo "Detectada preferencia de tema oscuro (gtk-application-prefer-dark-theme=1/true). Aplicando el tema oscuro de matugen..."
         $MATUGEN_BIN image $(cat ~/.cache/dotfiles/current_wallpaper) --source-color-index 0 -m "dark"
+        if [ -s "$COLORS_JSON" ]; then
+            mkdir -p "$(dirname "$ADAPTIVE_JSON")"
+            cp "$COLORS_JSON" "$ADAPTIVE_JSON"
+        fi
 
         # Update Quickshell theme
         qs ipc call theme-manager reload
@@ -73,6 +79,10 @@ apply_theme() {
     elif [[ "$THEME_PREF" == "0" || "$THEME_PREF" == "false" ]]; then
         echo "Detectada preferencia de tema claro (gtk-application-prefer-dark-theme=0/false). Aplicando el tema claro de matugen..."
         $MATUGEN_BIN image $(cat ~/.cache/dotfiles/current_wallpaper) --source-color-index 0 -m "light"
+        if [ -s "$COLORS_JSON" ]; then
+            mkdir -p "$(dirname "$ADAPTIVE_JSON")"
+            cp "$COLORS_JSON" "$ADAPTIVE_JSON"
+        fi
 
         # Update Quickshell theme
         qs ipc call theme-manager reload
