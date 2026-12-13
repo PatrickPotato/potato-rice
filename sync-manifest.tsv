@@ -1,0 +1,54 @@
+# Manifiesto de sincronización de System Configs.
+#
+# Formato: ORIGEN <TAB> DESTINO
+#   - ORIGEN relativo se resuelve desde $HOME. También se admiten rutas ~/... y absolutas.
+#   - DESTINO siempre es relativo a este repositorio.
+#   - Si ORIGEN es un directorio, se copian sus archivos (siguiendo enlaces simbólicos).
+#   - Si ORIGEN es un archivo, se copia solo ese archivo.
+#
+# Añade o comenta líneas según lo que quieras publicar. No se copia nada que no
+# esté listado aquí. Las exclusiones de nombres y carpetas están en
+# sync-excludes.txt.
+
+# --- Configuraciones propias ---
+.config/dotfiles	configs/dotfiles
+.config/hypr	configs/hypr
+.config/rofi	configs/rofi
+
+# --- Quickshell ---
+.config/quickshell	configs/quickshell/dotfiles
+
+# Ajustes de la sesión. El programa los guarda con esta estructura, mientras
+# que install.sh los instala de forma plana; se mapean archivo por archivo para
+# no duplicar rutas en el repositorio.
+.local/share/dotfiles-settings/colors/colors.json	configs/quickshell/settings/colors.json
+.local/share/dotfiles-settings/quickshell/CustomTheme	configs/quickshell/settings/CustomTheme
+.local/share/dotfiles-settings/quickshell/SettingsApp	configs/quickshell/settings/SettingsApp
+.local/share/dotfiles-settings/quickshell/shell.qml	configs/quickshell/settings/shell.qml
+.local/share/dotfiles-settings/utils.sh	configs/quickshell/settings/utils.sh
+
+.local/share/quickshell-overview	configs/quickshell/overview
+
+# --- Tema GTK incluido por install.sh (solo los CSS que ya están en el repo) ---
+.config/gtk-4.0/gtk.css	configs/librewolf/gtk-theme/gtk-4.0/gtk.css
+.config/gtk-4.0/gtk-dark.css	configs/librewolf/gtk-theme/gtk-4.0/gtk-dark.css
+
+# --- Fragmentos de shell ---
+.bashrc_custom	configs/shell/bashrc_custom
+.zshrc_custom	configs/shell/zshrc_custom
+
+# --- LibreWolf (opcional) ---
+# No se detecta el perfil automáticamente. Sustituye CAMBIA-ESTO por el nombre
+# real de tu perfil y descomenta solo los archivos revisados.
+# ~/.librewolf/CAMBIA-ESTO.default-default/user.js	configs/librewolf/user.js
+# ~/.librewolf/CAMBIA-ESTO.default-default/chrome/userChrome.css	configs/librewolf/chrome/userChrome.css
+# ~/.librewolf/CAMBIA-ESTO.default-default/chrome/userContent.css	configs/librewolf/chrome/userContent.css
+
+# --- SDDM (opcional; requiere permisos de lectura sobre rutas del sistema) ---
+# /etc/sddm.conf	configs/sddm/sddm.conf
+# /usr/share/sddm/themes/dotfiles	configs/sddm/dotfiles
+
+# --- Otros archivos sueltos (ejemplos; descomenta y ajusta) ---
+# .zshrc	configs/shell/zshrc
+# .bashrc	configs/shell/bashrc
+# .gitconfig	configs/git/gitconfig

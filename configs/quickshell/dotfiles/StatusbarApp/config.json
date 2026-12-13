@@ -1,14 +1,22 @@
 /*
-Archivo de configuración predeterminado de la barra de estado de Quickshell.
+Default configuration file for the Quickshell Statusbar.
 
-Este archivo documenta los valores integrados (sincronizados con defaultSettings
-en StatusbarWindow.qml). La barra lee un único archivo:
+This file documents the built-in defaults (kept in sync with defaultSettings in
+StatusbarWindow.qml). The statusbar itself reads a single file:
 
   ~/.config/dotfiles-statusbar/config.json
 
-Se crea vacío la primera vez y se combina con los valores integrados de abajo,
-así que solo necesita contener los valores que quieras cambiar. La barra
-escribe enabled / alwaysExpanded / autohide de vuelta en él.
+It is created empty on first start and merged over
+the built-in defaults below, so it only needs to carry the values you want to
+change. The statusbar writes enabled / alwaysExpanded / autohide back into it.
+
+Clima: el panel usa Open-Meteo (sin clave de API). La ubicación se elige
+desde el propio panel (Clima → Ubicación) con país y ciudad; el panel escribe
+"weather" con la latitud, longitud y etiqueta elegidas. Con esos campos vacíos
+el panel muestra el selector en lugar de inventar una ubicación. También puedes
+escribirlos a mano y ejecutar:
+
+    qs ipc call statusbar reload
 */
 {
     "bar": {
@@ -43,6 +51,16 @@ escribe enabled / alwaysExpanded / autohide de vuelta en él.
         "format": "HH:mm",
         "dateFormat": "ddd, dd MMM",
         "calendarCommand": ""
+    },
+    "weather": {
+        "latitude": "",
+        "longitude": "",
+        "location": "",
+        "countryCode": "",
+        "city": "",
+        "region": "",
+        "units": "celsius",
+        "refreshMinutes": 15
     },
     "workspaces": {
         "count": 5

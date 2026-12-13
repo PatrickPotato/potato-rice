@@ -19,13 +19,16 @@ Rectangle {
     // True when this machine has a real, present laptop battery. This is the
     // sole condition for showing the module (a desktop reports none).
     readonly property bool hasBattery: device !== null
+        && device.ready === true
         && device.isLaptopBattery && device.isPresent
     // True while a power adapter is connected (the system is NOT draining the
     // battery). Drives the charging icon.
     readonly property bool pluggedIn: !UPower.onBattery
     // Rounded charge percentage (0–100). UPower's percentage is a 0.0–1.0
     // fraction, so scale it up before rounding.
-    readonly property int percent: device ? Math.round(device.percentage * 100) : 0
+    readonly property int percent: device
+        ? Math.max(0, Math.min(100, Math.round(Number(device.percentage) * 100)))
+        : 0
 
     // Preview switch: while true the module is shown with a demo charge so the
     // layout can be reviewed on a machine that has no battery (a desktop).

@@ -110,6 +110,7 @@ hl.bind(mainMod .. " + CTRL + D", hl.dsp.exec_cmd("~/.config/dotfiles/scripts/do
 hl.bind(mainMod .. " + ALT + D", hl.dsp.exec_cmd("~/.config/dotfiles/scripts/dotfiles-toggle-dock-autohide"), { description = "Ocultar el dock automáticamente" })
 hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("~/.config/hypr/scripts/loadconfig.sh"), { description = "Recargar la configuración de Hyprland" })
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("~/.config/dotfiles/scripts/dotfiles-cliphist"), { description = "Abrir el gestor del portapapeles" })
+hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("qs ipc call palette toggle"), { description = "Abrir el selector de paletas de color" })
 hl.bind(mainMod .. " + CTRL + T", hl.dsp.exec_cmd("~/.config/waybar/themeswitcher.sh"), { description = "Abrir el selector de temas de Waybar" })
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd("~/.config/dotfiles/scripts/dotfiles-toggle-theme"), { description = "Alternar entre modo claro y oscuro" })
 hl.bind(mainMod .. " + CTRL + S", hl.dsp.exec_cmd("qs ipc call sidebar toggle"), { description = "Abrir la barra lateral" })

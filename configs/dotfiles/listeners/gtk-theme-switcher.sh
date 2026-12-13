@@ -29,6 +29,18 @@ apply_theme() {
     fi
 
     MATUGEN_BIN="matugen"
+    PALETTE_FILE="$HOME/.config/dotfiles/settings/theme-palette"
+
+    # Las paletas fijas no dependen del fondo ni del modo claro/oscuro de GTK.
+    if [ -f "$PALETTE_FILE" ]; then
+        PALETTE_MODE="$(tr -d '[:space:]' < "$PALETTE_FILE")"
+        case "$PALETTE_MODE" in
+            gris|negra|pureblack)
+                echo "Paleta fija '$PALETTE_MODE' activa; se omite el recálculo desde GTK."
+                return 0
+                ;;
+        esac
+    fi
 
     # Extract the value of gtk-application-prefer-dark-theme
     # We use grep to find the line and awk to get the value after the '='

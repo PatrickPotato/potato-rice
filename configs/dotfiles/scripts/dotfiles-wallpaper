@@ -8,6 +8,10 @@ EFFECT=""
 NOTIFICATIONS=false
 SKIP_WALLPAPER=false
 SKIP_THEMING=false
+IS_VIDEO=false
+# Fuente real que se pasa a matugen. Para imágenes es la propia imagen; para
+# vídeos es un fotograma extraído a la caché (matugen no decodifica vídeo).
+PALETTE_SOURCE=""
 MONITOR_OUTPUT=""
 AWWW_CROP_GRAVITY="center"
 CACHE_FOLDER="$HOME/.cache/dotfiles"
@@ -37,6 +41,7 @@ BLUR_RES="${DOTFILES_BLUR_RESOLUTION:-1920x1080}"
 # about 10x cheaper than the old 2880x2880 render.
 SQUARE_SIZE="${DOTFILES_SQUARE_SIZE:-560}"
 SETTINGS_WAYBAR_DISABLED="$HOME/.config/dotfiles/settings/waybar-disabled"
+SETTINGS_PALETTE="$HOME/.config/dotfiles/settings/theme-palette"
 
 # ============================================================
 # Logging
@@ -58,7 +63,10 @@ show_help() {
     echo "  PREDETERMINADO:        $DEFAULT_WALLPAPER"
     echo ""
     echo "Parámetros principales:"
-    echo "  RUTA_DE_IMAGEN         Ruta de la imagen que se usará como fondo."
+    echo "  RUTA_DE_IMAGEN         Ruta de la imagen o vídeo que se usará como fondo."
+    echo "                         Los vídeos se detectan por su extensión: la"
+    echo "                         reproducción la gestiona Quickshell y la paleta"
+    echo "                         se extrae de un fotograma con ffmpeg."
     echo ""
     echo "Parámetros opcionales:"
     echo "  --effect NOMBRE        Aplica un efecto de fondo concreto."
@@ -66,6 +74,7 @@ show_help() {
     echo "  --notifications        Activa las notificaciones de escritorio."
     echo "  --skip-wallpaper       Omite aplicar el fondo con awww."
     echo "  --skip-theming         Omite actualizar el tema desde el nuevo fondo."
+    echo "  --video                Fuerza el modo vídeo (se detecta automáticamente)."
     echo "  --skip                 Alias de \"--skip-wallpaper\"."
     echo "  --monitor              Indica en qué salida aplicar el fondo (por defecto, todas)."
     echo "  --crop-gravity         Punto de anclaje al recortar la imagen (valores de 'awww img --crop-gravity'; por defecto, center)."
@@ -135,10 +144,57 @@ run_matugen() {
     esac
 
     local bin="matugen"
+    # matugen solo decodifica imágenes. Para vídeos se usa el fotograma que
+    # extract_video_frame() dejó en PALETTE_SOURCE.
+    local source_path="${PALETTE_SOURCE:-$IMAGE_PATH}"
 
     info "Ejecutando matugen en modo $mode"
-    "$bin" image "$IMAGE_PATH" --source-color-index 0 -m "$mode"
+    "$bin" image "$source_path" --source-color-index 0 -m "$mode"
     info "Matugen actualizado"
+}
+
+# Extrae un fotograma representativo del vídeo a la caché para poder generar
+# la paleta con matugen. No modifica el archivo original. Reutiliza el
+# fotograma ya extraído mientras el vídeo no cambie.
+extract_video_frame() {
+    local cachedir="$CACHE_FOLDER/video_palette"
+    mkdir -p "$cachedir" || {
+        error "No se pudo crear la caché de fotogramas -> $cachedir"
+        return 1
+    }
+
+    command -v ffmpeg >/dev/null 2>&1 || {
+        error "ffmpeg no está instalado; no se puede extraer la paleta del vídeo."
+        return 1
+    }
+
+    local stamp key out
+    stamp="$(stat -c '%s|%Y' "$IMAGE_PATH" 2>/dev/null)"
+    key="$(printf '%s|%s' "$IMAGE_PATH" "$stamp" | md5sum | awk '{print $1}')"
+    out="$cachedir/$key.jpg"
+
+    if [ -s "$out" ]; then
+        PALETTE_SOURCE="$out"
+        info "Fotograma de paleta recuperado de la caché"
+        return 0
+    fi
+
+    # 1 s suele evitar fundidos iniciales; si el vídeo es más corto, se usa el
+    # primer fotograma.
+    local seek
+    for seek in 1 0; do
+        if ffmpeg -hide_banner -loglevel error -y -ss "$seek" -i "$IMAGE_PATH" \
+                -frames:v 1 -vf "scale=960:-2" -q:v 2 "$out" 2>/dev/null \
+                && [ -s "$out" ]; then
+            PALETTE_SOURCE="$out"
+            info "Fotograma extraído para la paleta (${seek}s)"
+            return 0
+        fi
+    done
+
+    rm -f "$out"
+    error "No se pudo extraer un fotograma de -> $IMAGE_PATH"
+    return 1
 }
 
 reload_waybar() {
@@ -181,12 +237,15 @@ reload_swaync() {
 }
 
 generate_image_variants() {
+    # Para vídeos se usan variantes del fotograma, no del vídeo (magick no
+    # decodifica mp4/webm de forma fiable).
+    local source_path="${PALETTE_SOURCE:-$IMAGE_PATH}"
     local image_stat signature
-    image_stat=$(stat -c '%y|%s' "$IMAGE_PATH") || {
-        error "No se pudo leer la imagen del fondo -> $IMAGE_PATH"
+    image_stat=$(stat -c '%y|%s' "$source_path") || {
+        error "No se pudo leer la imagen del fondo -> $source_path"
         return 1
     }
-    signature="$CACHE_VERSION|$IMAGE_PATH|$image_stat|$BLUR|$BLUR_RES|$SQUARE_SIZE"
+    signature="$CACHE_VERSION|$source_path|$image_stat|$BLUR|$BLUR_RES|$SQUARE_SIZE"
 
     if [[ -f "$CACHE_SIGNATURE" ]] \
         && [[ "$(cat "$CACHE_SIGNATURE")" == "$signature" ]] \
@@ -195,7 +254,7 @@ generate_image_variants() {
         info "Variantes de imagen recuperadas de la caché"
     else
         info "Generando variantes de imagen a ${BLUR_RES} (blur ${BLUR}) y ${SQUARE_SIZE}x${SQUARE_SIZE}"
-        if ! magick "$IMAGE_PATH" -resize "${BLUR_RES}^" -gravity center -extent "$BLUR_RES" "$BLURRED_WALLPAPER"; then
+        if ! magick "$source_path" -resize "${BLUR_RES}^" -gravity center -extent "$BLUR_RES" "$BLURRED_WALLPAPER"; then
             error "No se pudo generar el fondo con desenfoque"
             return 1
         fi
@@ -206,7 +265,7 @@ generate_image_variants() {
             fi
         fi
         info "Fondo con desenfoque creado"
-        if ! magick "$IMAGE_PATH" -resize "${SQUARE_SIZE}x${SQUARE_SIZE}^" -gravity center -extent "${SQUARE_SIZE}x${SQUARE_SIZE}" "$SQUARE_WALLPAPER"; then
+        if ! magick "$source_path" -resize "${SQUARE_SIZE}x${SQUARE_SIZE}^" -gravity center -extent "${SQUARE_SIZE}x${SQUARE_SIZE}" "$SQUARE_WALLPAPER"; then
             error "No se pudo generar el fondo cuadrado"
             return 1
         fi
@@ -230,6 +289,8 @@ while [[ $# -gt 0 ]]; do
             SKIP_WALLPAPER=true; shift ;;
         --skip-theming)
             SKIP_THEMING=true; shift ;;
+        --video)
+            IS_VIDEO=true; shift ;;
         --effect)
             EFFECT="$2"; shift 2 ;;
         --random)
@@ -282,25 +343,65 @@ fi
 
 IMAGE_PATH="$(realpath "$IMAGE_PATH")"
 
+# Detección automática de vídeo por extensión: así el autostart y cualquier
+# llamada existente funcionan sin tener que añadir --video a mano.
+if [ "$IS_VIDEO" != true ]; then
+    extension="${IMAGE_PATH##*.}"
+    extension="${extension,,}"
+    case "$extension" in
+        mp4|webm|mkv|mov|avi|m4v|ogv)
+            IS_VIDEO=true ;;
+    esac
+fi
+
 mkdir -p "$CACHE_FOLDER"
 echo "$IMAGE_PATH" > "$CACHE_FILE"
 info "Caché actualizada: $IMAGE_PATH"
 
+# Paleta fija (Gris/Negra/Negro puro): el fondo puede cambiar, pero el tema no
+# se recalcula desde él. La elección la guarda dotfiles-palette.
+PALETTE_MODE="adaptive"
+if [ -f "$SETTINGS_PALETTE" ]; then
+    case "$(tr -d '[:space:]' < "$SETTINGS_PALETTE")" in
+        gris|negra|pureblack) PALETTE_MODE="$(tr -d '[:space:]' < "$SETTINGS_PALETTE")" ;;
+    esac
+fi
+
 # ============================================================
 # Main
 # ============================================================
-apply_effect
-wait_for_awww
-set_wallpaper
+if [ "$IS_VIDEO" = true ]; then
+    # La reproducción del vídeo la hace Quickshell (capa Background); aquí solo
+    # se prepara la paleta. awww y los efectos de imagen no aplican.
+    info "Fondo animado detectado; awww se omite y Quickshell reproduce el vídeo"
+    if ! extract_video_frame; then
+        warn "No se pudo obtener color del vídeo; se conserva el tema actual"
+        SKIP_THEMING=true
+    fi
+else
+    apply_effect
+    wait_for_awww
+    set_wallpaper
+fi
+
 if "$SKIP_THEMING"; then
     info "Actualización del tema omitida"
 else
-    run_matugen
-    reload_waybar
-    reload_quickshell
-    reload_pywalfox
-    reload_swaync
+    if [ "$PALETTE_MODE" = "adaptive" ]; then
+        run_matugen
+        reload_waybar
+        reload_quickshell
+        reload_pywalfox
+        reload_swaync
+    else
+        info "Paleta fija '$PALETTE_MODE' activa; se conserva el tema actual"
+    fi
+    # Las variantes (hyprlock, menú) dependen del fondo, no de la paleta.
     generate_image_variants || warn "No se actualizaron las variantes de imagen"
 fi
-send_notification "Fondo actualizado" "$(basename "$IMAGE_PATH")${MONITOR_OUTPUT:+ en la salida $MONITOR_OUTPUT}"
+if [ "$IS_VIDEO" = true ]; then
+    send_notification "Fondo animado actualizado" "$(basename "$IMAGE_PATH")"
+else
+    send_notification "Fondo actualizado" "$(basename "$IMAGE_PATH")${MONITOR_OUTPUT:+ en la salida $MONITOR_OUTPUT}"
+fi
 info "Listo"

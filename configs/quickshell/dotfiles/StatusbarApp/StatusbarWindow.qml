@@ -75,6 +75,9 @@ PanelWindow {
         "border": { "width": 2, "colorTop": "", "colorBottom": "" },
         "opacity":{ "collapsed": 0.6, "expanded": 0.8 },
         "clock":  { "format": "HH:mm", "dateFormat": "ddd, dd MMM", "calendarCommand": "" },
+        "weather": { "latitude": "", "longitude": "", "location": "",
+                     "countryCode": "", "city": "", "region": "",
+                     "units": "celsius", "refreshMinutes": 15 },
         "workspaces": { "count": 5 },
         "systemtray": { "chip": true }
     })
@@ -246,12 +249,12 @@ PanelWindow {
     // Hide completely and reserve no space when disabled. `ready` holds the
     // window back until the settings files have been read (see above).
     //
-    // The window also stays mapped while the calendar is open, so the panel
+    // The window also stays mapped while the clock panel is open, so the panel
     // remains reachable with the bar switched off — "qs ipc call calendar
     // toggle" is bound to a key and used by the waybar clock, neither of which
     // knows or cares whether this bar is the one on screen. The pill itself is
     // hidden in that case (see below).
-    visible: (barEnabled || calendarPanel.showPanel) && ready
+    visible: (barEnabled || clockPanel.showPanel) && ready
     // Reserve one window gap less than the band: Hyprland adds its own gaps_out
     // below the reserved zone, so windows end up level with the band's bottom
     // edge and the gap below the pill matches the one above it. An autohiding
@@ -300,6 +303,48 @@ PanelWindow {
         applySettings(persistBarFlag("autohide", on))
     }
 
+    // Abre el panel de información de la Status Bar (Resumen, Medios, Sistema,
+    // Clima) desde el borde superior, igual que al pulsar el reloj. Es
+    // idempotente: si ya está abierto no reinicia su sección ni su contenido.
+    // Si la barra está desactivada no hace nada.
+    function openFromEdge(): void {
+        if (!root.ready || !root.barEnabled || root.calendarOpen)
+            return
+        root.calendarOpen = true
+    }
+
+    // Persist the weather location chosen in the panel. Only the weather group
+    // is touched; the rest of the file is kept as parsed.
+    function persistWeatherLocation(latitude, longitude, label, countryCode,
+            city, region): void {
+        let src = settingsFile.text()
+        let obj = root.parseSettings(src)
+        if (obj === undefined && src && src.trim() !== "") {
+            console.warn("statusbar settings: the settings file is not valid"
+                + " JSON; the weather location was not saved.")
+            return
+        }
+        if (typeof obj !== "object" || obj === null)
+            obj = {}
+        if (typeof obj.weather !== "object" || obj.weather === null)
+            obj.weather = {}
+
+        obj.weather.latitude = Number(latitude)
+        obj.weather.longitude = Number(longitude)
+        obj.weather.location = String(label)
+        obj.weather.countryCode = String(countryCode)
+        obj.weather.city = String(city)
+        obj.weather.region = String(region)
+        if (obj.weather.units === undefined)
+            obj.weather.units = "celsius"
+        if (obj.weather.refreshMinutes === undefined)
+            obj.weather.refreshMinutes = 15
+
+        let updated = JSON.stringify(obj, null, 4) + "\n"
+        settingsFile.setText(updated)
+        applySettings(updated)
+    }
+
     // Slid into view when autohide is off, while the pointer is held on the bar,
     // while the bar is expanded for keyboard navigation, and while a tray menu is
     // open (the tray lives in the right area, which the reveal keeps on screen).
@@ -341,9 +386,11 @@ PanelWindow {
         }
     }
     Component { id: cLauncher;   LauncherModule {} }
-    // Whether the calendar panel is showing. The panel is an information layer
-    // of the clock module, drawn inside this window (see CalendarPanel.qml), so
-    // the bar carries it rather than depending on a separate calendar window.
+    // Whether the clock panel is showing. The name is kept for compatibility
+    // with the existing "calendar" IPC target and keybinding: the panel is an
+    // information layer of the clock module, drawn inside this window (see
+    // ClockPanel.qml), so the bar carries it rather than depending on a
+    // separate calendar window.
     property bool calendarOpen: false
 
     // The placed clock module, tracked so the panel can be centered under it.
@@ -536,6 +583,13 @@ PanelWindow {
         function open(): void { root.calendarOpen = true }
         function close(): void { root.calendarOpen = false }
         function isOpen(): bool { return root.calendarOpen }
+        // Abre directamente una sección del panel: overview, media, system,
+        // weather o calendar. Ejemplo: qs ipc call calendar openSection media
+        // ("show" es un subcomando reservado de `qs ipc` y no llegaría aquí).
+        function openSection(section: string): void {
+            clockPanel.showSection(section)
+            root.calendarOpen = true
+        }
     }
 
     IpcHandler {
@@ -590,13 +644,13 @@ PanelWindow {
     // before it grew to hold the calendar panel.
     readonly property int bandHeight: barHeight + 40
 
-    // Room below the band for the calendar panel, which is drawn inside this
+    // Room below the band for the clock panel, which is drawn inside this
     // window. Like the dock's context menu it is reserved permanently rather
     // than added when the panel opens: resizing a layer surface while the panel
     // is sliding fights the animation. The area stays transparent and
     // click-through (see mask), and the reserved zone is computed from
     // reservedHeight, so the extra height costs nothing.
-    readonly property int calendarReserve: calendarPanel.implicitHeight + 40
+    readonly property int calendarReserve: clockPanel.implicitHeight + 40
     implicitHeight: bandHeight + calendarReserve
 
     // With autohide off the whole band takes pointer input, exactly as before.
@@ -616,9 +670,9 @@ PanelWindow {
     // negative, and a region may not start above the window.
     readonly property int pillTop: Math.max(0, Math.round(pill.y))
 
-    // Top edge of the calendar panel, clamped the same way: it slides in from
+    // Top edge of the clock panel, clamped the same way: it slides in from
     // above the window, so its y is negative for part of the animation.
-    readonly property int calendarTop: Math.max(0, Math.round(calendarPanel.y))
+    readonly property int calendarTop: Math.max(0, Math.round(clockPanel.y))
 
     // The bar's regions are dropped entirely when the bar is switched off, so a
     // window kept mapped only to show the calendar does not swallow clicks
@@ -648,13 +702,13 @@ PanelWindow {
             width: (root.autohide && root.barTakesInput) ? root.width : 0
             height: (root.autohide && root.barTakesInput) ? root.hotZoneHeight : 0
         }
-        // The calendar panel, so its buttons are clickable while it is showing.
+        // The clock panel, so its buttons are clickable while it is showing.
         Region {
-            x: Math.round(calendarPanel.x)
+            x: Math.round(clockPanel.x)
             y: root.calendarTop
-            width: root.calendarOpen ? Math.round(calendarPanel.width) : 0
+            width: root.calendarOpen ? Math.round(clockPanel.width) : 0
             height: root.calendarOpen
-                ? Math.max(0, Math.round(calendarPanel.y + calendarPanel.height)
+                ? Math.max(0, Math.round(clockPanel.y + clockPanel.height)
                     - root.calendarTop)
                 : 0
         }
@@ -912,14 +966,32 @@ PanelWindow {
     }
 
     // ==========================================
-    // CALENDAR PANEL
+    // CLOCK PANEL
     // ==========================================
     // Declared after the pill so it draws on top of it, hanging below the clock
     // module it belongs to and clamped to stay on screen.
-    CalendarPanel {
-        id: calendarPanel
+    ClockPanel {
+        id: clockPanel
 
         isOpen: root.calendarOpen
+        onCloseRequested: root.calendarOpen = false
+
+        // El clima es opcional: con latitud/longitud vacías el panel muestra
+        // las instrucciones de configuración en lugar de inventar una ubicación.
+        weatherLatitudeText: String(root.settings.weather.latitude ?? "")
+        weatherLongitudeText: String(root.settings.weather.longitude ?? "")
+        weatherLocation: String(root.settings.weather.location ?? "")
+        weatherCountryCode: String(root.settings.weather.countryCode ?? "")
+        weatherCity: String(root.settings.weather.city ?? "")
+        weatherRegion: String(root.settings.weather.region ?? "")
+        weatherUnits: String(root.settings.weather.units ?? "celsius")
+        weatherRefreshMinutes: Number(root.settings.weather.refreshMinutes)
+
+        onWeatherLocationSelected: function(latitude, longitude, label,
+                countryCode, city, region) {
+            root.persistWeatherLocation(latitude, longitude, label,
+                countryCode, city, region)
+        }
 
         x: {
             // Centered on the clock when one is placed, on the bar otherwise.

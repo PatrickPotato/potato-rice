@@ -633,7 +633,7 @@ Item {
                         anchors.top: parent.top
                         anchors.leftMargin: root.specialStripPadding
                         anchors.topMargin: root.specialStripPadding
-                        text: "Espacios de trabajo especiales"
+                        text: "Special Workspaces"
                         font.family: Appearance.font.family.title
                         font.pixelSize: root.specialStripTitleHeight
                         font.weight: Font.DemiBold

@@ -1,0 +1,92 @@
+# Exclusiones para sync.sh.
+#
+# Los patrones se comparan con:
+#   - la ruta relativa dentro de cada origen (por ejemplo, chrome/userChrome.css),
+#   - el nombre del archivo (por ejemplo, cookies.sqlite),
+#   - cada carpeta que contiene el archivo (por ejemplo, .git).
+#
+# Sintaxis: comodines de Bash (*, ?, [...]). Las líneas vacías y las que
+# empiezan por # se ignoran. Este archivo debe existir; si no quieres excluir
+# nada, déjalo vacío.
+#
+# Importante: esto filtra nombres de archivo, no valores dentro de un archivo.
+# Si un archivo de configuración contiene un token, una contraseña, un correo o
+# una ruta personal, no lo añadas al manifiesto o sustitúyelo por una plantilla
+# revisada. Un .gitignore no protege archivos que ya estén rastreados por git.
+
+# --- Metadatos de git y temporales ---
+.git
+.DS_Store
+Thumbs.db
+*.swp
+*~
+*.bak
+*.save
+*.save.*
+*.orig
+*.rej
+
+# --- Claves y credenciales ---
+.ssh
+.gnupg
+.aws
+.azure
+.kube
+.docker
+.config/gcloud
+.netrc
+.authinfo
+.pgpass
+.git-credentials
+.npmrc
+.pypirc
+.env
+.env.*
+*.pem
+*.key
+*.gpg
+*.asc
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+id_ecdsa*
+
+# --- Datos de navegador ---
+cookies*
+logins*
+key4.db
+key3.db
+signons*
+places.sqlite*
+formhistory.sqlite*
+downloads.json
+search.json.mozlz4
+*.jsonlz4
+*.baklz4
+bookmarkbackups
+sessionstore*
+prefs.js
+installs.ini
+profiles.ini
+addons.json
+containers.json
+xulstore.json
+extensions
+storage
+security_state
+weave
+browser-extension-data
+
+# --- Bases de datos y registros ---
+*.sqlite
+*.sqlite-*
+*.db
+*.log
+
+# --- Fondos locales que no forman parte del tema publicado ---
+# Descomenta si no quieres publicar la imagen de fondo usada en el escritorio.
+# wallpaper.jpg
+# chrome/wallpaper.jpg

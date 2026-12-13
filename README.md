@@ -41,8 +41,11 @@ Las diferencias principales con ML4W están explicadas en
   hojas GTK del tema usado.
 - `configs/shell/`: fragmentos opcionales de historial de shell.
 - `install.sh`: instalador interactivo, selectivo y con comprobaciones.
+- `sync.sh`, `sync-manifest.tsv` y `sync-excludes.txt`: sincronización explícita
+  de los dotfiles activos hacia el repositorio, con vista previa y confirmación.
 - `bootstrap.sh`: instalación de un solo comando para Arch Linux.
-- `tests/test-install.sh`: pruebas locales sin tocar el sistema real.
+- `tests/test-install.sh` y `tests/test-sync.sh`: pruebas locales sin tocar el
+  sistema real.
 
 ## Instalación rápida en Arch Linux
 
@@ -104,6 +107,25 @@ y luego confirmación por archivo. Antes de reemplazar algo crea una copia en
 ./install.sh --component sddm-spanish --allow-system
 ```
 
+## Sincronizar cambios locales
+
+Después de modificar tus dotfiles en sus rutas habituales, puedes copiar solo
+los archivos revisados hacia el repositorio:
+
+```sh
+./sync.sh --dry-run   # vista previa: no escribe nada
+./sync.sh             # muestra el plan y pide confirmación
+./sync.sh --apply     # aplica; confirma cada archivo que ya exista
+```
+
+Solo se copian las rutas de `sync-manifest.tsv`; las exclusiones de nombres y
+carpetas están en `sync-excludes.txt`. El programa no analiza contenidos, no
+detecta secretos automáticamente y no borra archivos del repositorio. Los
+valores personales dentro de un archivo debes excluirlos tú: omite la ruta,
+lista archivos concretos en lugar del directorio o guarda una plantilla
+revisada. Los detalles y ejemplos están en
+[`docs/SINCRONIZAR.md`](docs/SINCRONIZAR.md).
+
 ## Requisitos
 
 - **Arch Linux o derivado** con `ID=arch` o `ID_LIKE=arch`.
@@ -120,6 +142,9 @@ las instala todas; `bootstrap.sh` cubre las más habituales.
 ## Seguridad y reversibilidad
 
 - Revisa siempre `./install.sh --dry-run` antes de aplicar.
+- Para actualizar el repositorio desde tus dotfiles, usa `./sync.sh --dry-run`
+  primero. La sincronización no analiza contenidos y pide confirmación antes de
+  sobrescribir cualquier archivo del repositorio.
 - Los archivos existentes se omiten sin `--force`; con `--force` se crea copia
   antes de reemplazarlos.
 - El manifiesto de instalación permite desinstalar solo lo que instaló el
@@ -131,6 +156,7 @@ las instala todas; `bootstrap.sh` cubre las más habituales.
 ## Documentación
 
 - [`INSTALL.md`](INSTALL.md): instalación detallada, componentes, copias y desinstalación.
+- [`docs/SINCRONIZAR.md`](docs/SINCRONIZAR.md): manifiesto, exclusiones y sincronización de dotfiles.
 - [`docs/DIFERENCIAS.md`](docs/DIFERENCIAS.md): qué se conserva de ML4W y qué es propio.
 - [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md): versiones y comprobaciones.
 - [`CREDITS.md`](CREDITS.md): autoría, procedencia y licencias.

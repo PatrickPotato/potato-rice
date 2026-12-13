@@ -29,6 +29,17 @@ escritorio, aunque estuvieran en esos directorios.
 - Verificación de licencias y archivos originales en fuentes públicas antes de decidir créditos.
 - Revisión de que los QML y SVG incluidos no contenían rutas ni identificadores personales.
 
+## Sincronización desde el sistema
+
+`sync.sh` actualiza el repositorio a partir de las rutas indicadas manualmente
+en `sync-manifest.tsv`. No inspecciona los archivos ni busca secretos de forma
+automática. Las exclusiones de nombres y carpetas se declaran en
+`sync-excludes.txt`; los valores privados dentro de un archivo (tokens,
+contraseñas, correos, rutas locales) deben excluirse omitiendo la ruta,
+listando archivos concretos o manteniendo una plantilla revisada. El flujo
+recomendado es `./sync.sh --dry-run`, revisar el plan y confirmar cada
+sobrescritura; después, revisar `git diff` antes del commit.
+
 ## Riesgos restantes
 
 - El clon local de ML4W no conserva historial Git útil; no fue posible generar un diff exacto contra la versión original para separar cada cambio propio. La procedencia se marca de forma conservadora en `CREDITS.md` y `docs/DIFERENCIAS.md`.

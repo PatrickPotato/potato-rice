@@ -22,6 +22,11 @@ Item {
     // Open/closed, driven by the clock module and the "calendar" IPC handler.
     property bool isOpen: false
 
+    // Cuando es true este componente se usa como contenido del panel del reloj
+    // (ClockPanel) en lugar de ser el desplegable independiente de la barra:
+    // ocupa el espacio de su padre y no dibuja su propia sombra ni tarjeta.
+    property bool embedded: false
+
     // Where the panel sits when open, in window coordinates. Set by the parent
     // so the panel hangs below the pill.
     property real openY: 0
@@ -34,16 +39,16 @@ Item {
     // The card is inset inside the item so the drop shadow has room, which is
     // why the panel is 2 * cardInset wider and taller than the card itself.
     // The parent reads this to line the card up with the bar.
-    readonly property int cardInset: 20
+    property int cardInset: embedded ? 0 : 20
     implicitWidth: 380
     implicitHeight: 380
-    width: implicitWidth
-    height: implicitHeight
-    visible: showPanel
+    width: embedded ? (parent ? parent.width : implicitWidth) : implicitWidth
+    height: embedded ? (parent ? parent.height : implicitHeight) : implicitHeight
+    visible: embedded ? true : showPanel
 
     // Parked above the window (and so off-screen) when closed.
     readonly property real hiddenY: -height - 20
-    y: isOpen ? openY : hiddenY
+    y: embedded ? 0 : (isOpen ? openY : hiddenY)
 
     Behavior on y {
         NumberAnimation {
@@ -58,12 +63,22 @@ Item {
     }
 
     onIsOpenChanged: {
-        if (!isOpen)
+        let now = new Date()
+
+        if (!isOpen) {
+            // No se conserva el mes navegado: al cerrar se vuelve al mes actual.
+            todayDate = now.getDate()
+            todayMonth = now.getMonth()
+            todayYear = now.getFullYear()
+            currentMonth = todayMonth
+            currentYear = todayYear
+            updateCalendar(currentYear, currentMonth)
             return
+        }
+
         showPanel = true
 
         // Auto-refresh the current day if the date changed while Quickshell was running
-        let now = new Date()
         if (now.getDate() !== todayDate || now.getMonth() !== todayMonth) {
             todayDate = now.getDate()
             todayMonth = now.getMonth()
@@ -224,6 +239,7 @@ Item {
             radius: mainBgRect.radius
             blur: 15
             color: Qt.rgba(Theme.shadow.r, Theme.shadow.g, Theme.shadow.b, 0.4)
+            visible: !panel.embedded
         }
 
         Rectangle {
@@ -231,6 +247,7 @@ Item {
             anchors.fill: parent
             radius: 10
             opacity: 0.95 // Only the background is transparent
+            visible: !panel.embedded
 
             // Gradient border (outer)
             gradient: Gradient {
@@ -250,8 +267,10 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 20
-            spacing: 15
+            // En el panel del reloj el calendario va embebido y no necesita el
+            // margen amplio que usaba como desplegable independiente.
+            anchors.margins: panel.embedded ? 8 : 20
+            spacing: panel.embedded ? 10 : 15
 
             // --- HEADER: MONTH NAVIGATION & TODAY BUTTON ---
             Item {

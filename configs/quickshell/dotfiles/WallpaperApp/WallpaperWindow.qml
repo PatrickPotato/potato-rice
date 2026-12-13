@@ -15,7 +15,7 @@ PanelWindow {
     
     // --- WAYLAND CONFIGURATION ---
     WlrLayershell.layer: WlrLayer.Overlay
-    exclusionMode: WlrLayershell.Ignore
+    exclusionMode: ExclusionMode.Ignore
     
     implicitWidth: 420 // 380 + 40
     color: "transparent"
@@ -66,6 +66,13 @@ PanelWindow {
             duration: 250
             easing.type: Easing.OutQuint 
         }
+    }
+
+    // La lista siempre empieza arriba al abrir; la posición de desplazamiento
+    // no se conserva entre aperturas.
+    onIsOpenChanged: {
+        if (isOpen)
+            Qt.callLater(function() { grid.positionViewAtBeginning() })
     }
 
     // --- IPC HANDLER ---
@@ -149,6 +156,257 @@ PanelWindow {
             root.transitionEffect = cleaned;
         } else {
             root.transitionEffect = "simple";
+        }
+    }
+
+    // --- LIVE WALLPAPER / VÍDEO ---
+    // awww aplica imágenes y GIF; para vídeo general se usa una superficie de
+    // Quickshell en la capa Background con QtMultimedia (ver
+    // VideoWallpaperWindow.qml). El estado compartido vive en LiveWallpaper.
+    //
+    // Las miniaturas se generan con ffmpeg en una caché propia, una cada vez,
+    // sin tocar ni convertir los archivos originales.
+
+    property var imageExtensions: ["jpg", "jpeg", "png", "webp", "gif"]
+    property var videoExtensions: ["mp4", "webm", "mkv", "mov", "avi", "m4v", "ogv"]
+    property string thumbnailDir:
+        Quickshell.env("HOME") + "/.cache/quickshell/wallpaper-thumbnails"
+
+    // path -> ruta de la miniatura ya generada
+    property var thumbnails: ({})
+    // clave path|mtime|size ya intentada, para no repetir ffmpeg
+    property var thumbnailAttempted: ({})
+    property var thumbnailQueue: []
+    property bool thumbnailRunning: false
+    property bool thumbnailDirReady: false
+    property bool thumbnailModelReady: false
+    property var thumbnailModel: null
+    property string thumbnailTargetPath: ""
+    property string thumbnailTargetFile: ""
+
+    function extensionOf(path): string {
+        let name = path.substring(path.lastIndexOf("/") + 1)
+        let dot = name.lastIndexOf(".")
+        return dot >= 0 ? name.substring(dot + 1).toLowerCase() : ""
+    }
+
+    function isVideoPath(path): bool {
+        return root.videoExtensions.indexOf(root.extensionOf(path)) !== -1
+    }
+
+    function isImagePath(path): bool {
+        return root.imageExtensions.indexOf(root.extensionOf(path)) !== -1
+    }
+
+    function nameFiltersFor(term): var {
+        // Quita comodines para que la búsqueda sea literal y no una expresión
+        // glob que pueda excluir archivos inesperadamente.
+        let clean = term.replace(/[\\*?\[\]]/g, "")
+        let exts = root.imageExtensions.concat(root.videoExtensions)
+        let result = []
+        for (let i = 0; i < exts.length; i++) {
+            let ext = exts[i]
+            if (clean === "") {
+                result.push("*." + ext)
+                result.push("*." + ext.toUpperCase())
+            } else {
+                result.push("*" + clean + "*." + ext)
+                result.push("*" + clean + "*." + ext.toUpperCase())
+            }
+        }
+        return result
+    }
+
+    // Convierte una ruta local en una URL de archivo segura. encodeURIComponent
+    // por segmento protege espacios, #, ? y %, caracteres que de otro modo
+    // QUrl interpretaría como fragmento, consulta o escape.
+    function fileUrl(path): string {
+        if (!path || path === "")
+            return ""
+        if (path.indexOf("file://") === 0)
+            return path
+        return "file://" + path.split("/").map(encodeURIComponent).join("/")
+    }
+
+    function hashPath(value): string {
+        let hash = 5381
+        for (let i = 0; i < value.length; i++)
+            hash = ((hash * 33) ^ value.charCodeAt(i)) | 0
+        return (hash >>> 0).toString(16)
+    }
+
+    function enqueueThumbnail(path, modified, size): void {
+        if (!path || !root.isVideoPath(path))
+            return
+
+        let key = path + "|" + modified + "|" + size
+        if (root.thumbnailAttempted[key])
+            return
+
+        let attempted = root.thumbnailAttempted
+        attempted[key] = true
+        root.thumbnailAttempted = attempted
+
+        root.thumbnailQueue = root.thumbnailQueue.concat([{
+            path: path,
+            key: key,
+            file: root.thumbnailDir + "/" + root.hashPath(key) + ".jpg"
+        }])
+        root.startNextThumbnail()
+    }
+
+    function queueThumbnails(): void {
+        // El modelo se guarda en una propiedad cuando termina de crearse: así
+        // esta función no depende de resolver su id desde otro ámbito y puede
+        // invocarse con seguridad antes de que exista.
+        if (!root.thumbnailModelReady || !root.thumbnailModel)
+            return
+        if (root.thumbnailModel.status !== FolderListModel.Ready)
+            return
+
+        for (let i = 0; i < root.thumbnailModel.count; i++) {
+            root.enqueueThumbnail(
+                root.thumbnailModel.get(i, "filePath"),
+                root.thumbnailModel.get(i, "fileModified"),
+                root.thumbnailModel.get(i, "fileSize"))
+        }
+    }
+
+    function startNextThumbnail(): void {
+        if (!root.thumbnailDirReady || root.thumbnailRunning
+                || root.thumbnailQueue.length === 0)
+            return
+
+        let job = root.thumbnailQueue[0]
+        root.thumbnailQueue = root.thumbnailQueue.slice(1)
+        root.thumbnailTargetPath = job.path
+        root.thumbnailTargetFile = job.file
+        root.thumbnailRunning = true
+        thumbTimeout.restart()
+
+        // argv directo: las rutas con espacios o comillas llegan intactas a
+        // ffmpeg, sin pasar por un shell.
+        thumbProc.command = [
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            "-ss", "0", "-i", job.path,
+            "-frames:v", "1", "-vf", "scale=320:-2", "-q:v", "4", job.file
+        ]
+        thumbProc.running = true
+    }
+
+    function finishThumbnail(code): void {
+        if (!root.thumbnailRunning)
+            return
+        root.thumbnailRunning = false
+        thumbTimeout.stop()
+
+        if (code === 0) {
+            // Objeto nuevo: así las vinculaciones que leen thumbnails[path] se
+            // reevalúan aunque la ruta sea la misma.
+            let map = Object.assign({}, root.thumbnails)
+            map[root.thumbnailTargetPath] = root.thumbnailTargetFile
+            root.thumbnails = map
+        } else {
+            console.warn("Fondo: no se pudo generar la miniatura de "
+                + root.thumbnailTargetPath + " (¿ffmpeg instalado?)")
+        }
+        root.startNextThumbnail()
+    }
+
+    function applyImage(path): void {
+        if (!path || path === "")
+            return
+        // Al volver a una imagen se detiene el vídeo para que awww quede visible.
+        LiveWallpaper.stop()
+
+        let scriptPath = Quickshell.env("HOME")
+            + "/.config/dotfiles/scripts/dotfiles-wallpaper"
+        let args = ["bash", scriptPath, path]
+
+        if (advancedOptions.visible) {
+            let model = outputMonitorSelector.model
+            let output = (model && model[outputMonitorSelector.currentIndex])
+                ? model[outputMonitorSelector.currentIndex] : null
+            if (output && output.isSingleOutput)
+                args.push("--monitor", output.name)
+            args.push("--crop-gravity", wallpaperPositioningSelector.currentText)
+            if (!shouldUpdateTheming.checked)
+                args.push("--skip-theming")
+        }
+
+        // Sin shell: cada argumento viaja tal cual, incluidas las rutas con
+        // espacios o caracteres especiales.
+        Quickshell.execDetached(args)
+    }
+
+    function applyVideo(path): void {
+        if (!path || path === "")
+            return
+        // El vídeo se reproduce en la capa Background de Quickshell.
+        LiveWallpaper.play(path)
+
+        // La paleta se extrae de un fotograma del vídeo con ffmpeg dentro de
+        // dotfiles-wallpaper --video. Es el mismo flujo de matugen y recargas
+        // que usa una imagen, sin tocar awww.
+        let scriptPath = Quickshell.env("HOME")
+            + "/.config/dotfiles/scripts/dotfiles-wallpaper"
+        let args = ["bash", scriptPath, path, "--video"]
+        if (advancedOptions.visible && !shouldUpdateTheming.checked)
+            args.push("--skip-theming")
+
+        Quickshell.execDetached(args)
+    }
+
+    // Se arranca en Component.onCompleted (más abajo) para que el modelo de la
+    // carpeta ya exista cuando termina y se encolan las miniaturas.
+    Process {
+        id: ensureThumbnailDir
+        command: ["mkdir", "-p", root.thumbnailDir]
+        onExited: function(code) {
+            if (code === 0) {
+                root.thumbnailDirReady = true
+                root.queueThumbnails()
+                root.startNextThumbnail()
+            } else {
+                console.warn("Fondo: no se pudo crear la caché de miniaturas.")
+            }
+        }
+    }
+
+    Component.onCompleted: ensureThumbnailDir.running = true
+
+    Timer {
+        id: thumbTimeout
+        interval: 15000
+        onTriggered: {
+            if (!root.thumbnailRunning)
+                return
+            if (thumbProc.running)
+                thumbProc.running = false
+            console.warn("Fondo: ffmpeg tardó demasiado en generar la miniatura de "
+                + root.thumbnailTargetPath)
+            root.finishThumbnail(-1)
+        }
+    }
+
+    Process {
+        id: thumbProc
+        command: []
+        // QProcess no emite `exited` si el ejecutable no llega a arrancar
+        // (por ejemplo, si ffmpeg no está instalado). `started` distingue ese
+        // caso para no dejar la cola de miniaturas bloqueada para siempre.
+        property bool wasStarted: false
+
+        stderr: StdioCollector {}
+
+        onStarted: wasStarted = true
+        onExited: function(code) {
+            wasStarted = false
+            root.finishThumbnail(code)
+        }
+        onRunningChanged: {
+            if (!running && !wasStarted && root.thumbnailRunning)
+                root.finishThumbnail(-1)
         }
     }
 
@@ -308,6 +566,31 @@ PanelWindow {
         }
     }
 
+    component WallpaperActionButton: Button {
+        id: actionButton
+
+        implicitHeight: 28
+        implicitWidth: Math.max(70, actionLabel.implicitWidth + 20)
+
+        background: Rectangle {
+            radius: 7
+            color: actionButton.hovered ? Theme.primary : "transparent"
+            border.width: 1
+            border.color: Theme.primary
+        }
+
+        contentItem: Text {
+            id: actionLabel
+            text: actionButton.text
+            color: actionButton.hovered ? Theme.background : Theme.primary
+            font.family: Theme.fontFamily
+            font.pixelSize: 12
+            font.bold: true
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+    }
+
     Item {
         anchors.fill: parent
         anchors.margins: 20
@@ -356,7 +639,7 @@ PanelWindow {
                 // Search Input
                 TextField {
                     id: searchInput
-                    placeholderText: "Buscar imagen"
+                    placeholderText: "Buscar fondo"
                     color: Theme.primary
                     font.pixelSize: 14
                     padding:8
@@ -397,7 +680,11 @@ PanelWindow {
                             text: "Fondo aleatorio"
                             onClicked: {
                                 root.isOpen = false
-                                Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/dotfiles/scripts/dotfiles-wallpaper --random"])
+                                Quickshell.execDetached([
+                                    "bash",
+                                    Quickshell.env("HOME") + "/.config/dotfiles/scripts/dotfiles-wallpaper",
+                                    "--random"
+                                ])
                             } 
                         }
                         
@@ -405,7 +692,10 @@ PanelWindow {
                             text: "Efectos de fondo"
                             onClicked: {
                                 root.isOpen = false
-                                Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/dotfiles/scripts/dotfiles-wallpaper-effects"])
+                                Quickshell.execDetached([
+                                    "bash",
+                                    Quickshell.env("HOME") + "/.config/dotfiles/scripts/dotfiles-wallpaper-effects"
+                                ])
                             } 
                         }
 
@@ -413,7 +703,10 @@ PanelWindow {
                             text: "Vaciar caché de fondos"
                             onClicked: {
                                 root.isOpen = false
-                                Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/dotfiles/scripts/dotfiles-clear-wallpaper-cache"])
+                                Quickshell.execDetached([
+                                    "bash",
+                                    Quickshell.env("HOME") + "/.config/dotfiles/scripts/dotfiles-clear-wallpaper-cache"
+                                ])
                             } 
                         }
 
@@ -597,10 +890,79 @@ PanelWindow {
                 opacity: 0.3 
             }
 
+            // --- LIVE WALLPAPER STATUS ---
+            // El vídeo sigue reproduciéndose con este panel cerrado (es el
+            // fondo del escritorio). Este aviso permite detenerlo y volver al
+            // fondo estático, o descartar un error de reproducción.
+            Rectangle {
+                id: liveWallpaperBanner
+
+                readonly property bool running: LiveWallpaper.active
+                readonly property bool hasError: LiveWallpaper.lastError !== ""
+
+                visible: running || hasError
+                Layout.fillWidth: true
+                Layout.preferredHeight: visible ? 56 : 0
+                radius: 8
+                color: Theme.surface_container
+                border.width: 1
+                border.color: hasError
+                    ? Theme.error
+                    : Qt.rgba(Theme.primary.r, Theme.primary.g,
+                        Theme.primary.b, 0.35)
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    spacing: 10
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: liveWallpaperBanner.running
+                                ? "Fondo animado activo"
+                                : "Vídeo no disponible"
+                            color: Theme.on_background
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 13
+                            font.bold: true
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: liveWallpaperBanner.running
+                                ? LiveWallpaper.fileName
+                                    + " · detener vuelve al fondo estático"
+                                : LiveWallpaper.lastError
+                            color: Theme.on_background
+                            opacity: 0.65
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 10
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    WallpaperActionButton {
+                        text: liveWallpaperBanner.running ? "Detener" : "Descartar"
+                        Accessible.name: text
+                        onClicked: {
+                            if (liveWallpaperBanner.running)
+                                LiveWallpaper.stop()
+                            else
+                                LiveWallpaper.lastError = ""
+                        }
+                    }
+                }
+            }
+
             // --- ERROR MSG FOR EMPTY OR INVALID DIRECTORY ---
             Text {
                 id: emptyWallpaperDirectoryMsg
-                visible: true
+                visible: false
 
                 Layout.fillWidth: true
                 color: Theme.primary
@@ -609,7 +971,8 @@ PanelWindow {
                 Layout.alignment: Qt.AlignHCenter
                 horizontalAlignment: Text.AlignHCenter
 
-                text: "La carpeta de fondos está vacía o no es válida."
+                text: "No hay imágenes ni vídeos en la carpeta de fondos, "
+                    + "o la carpeta no es válida."
             }
 
             // --- IMAGE GRID ---
@@ -631,28 +994,43 @@ PanelWindow {
                 }
 
                 model: FolderListModel {
-                    folder: "file://" + root.wallpaperFolder
+                    id: folderModel
+                    folder: root.fileUrl(root.wallpaperFolder)
                     showDirs: false
                     caseSensitive: false
                     
                     sortField: FolderListModel.Name
                     
-                    nameFilters: {
-                        let s = searchInput.text.trim();
-                        if (s === "") {
-                            return ["*.jpg", "*.jpeg", "*.png"];
-                        }
-                        return ["*" + s + "*.jpg", "*" + s + "*.jpeg", "*" + s + "*.png"];
-                    }
+                    nameFilters: root.nameFiltersFor(searchInput.text.trim())
 
                     onCountChanged: {
-                        emptyWallpaperDirectoryMsg.visible = (count === 0 && this.status === FolderListModel.Ready)
+                        emptyWallpaperDirectoryMsg.visible =
+                            (count === 0 && status === FolderListModel.Ready)
+                        Qt.callLater(root.queueThumbnails)
+                    }
+                    onStatusChanged: {
+                        if (status === FolderListModel.Ready)
+                            Qt.callLater(root.queueThumbnails)
+                    }
+                    Component.onCompleted: {
+                        root.thumbnailModel = folderModel
+                        root.thumbnailModelReady = true
+                        Qt.callLater(root.queueThumbnails)
                     }
                 }
 
                 delegate: Item {
+                    id: delegateItem
+
                     width: grid.cellWidth
                     height: grid.cellHeight
+
+                    readonly property bool video: root.isVideoPath(model.filePath)
+                    readonly property string thumbnailPath:
+                        root.thumbnails[model.filePath] || ""
+
+                    Component.onCompleted: root.enqueueThumbnail(
+                        model.filePath, model.fileModified, model.fileSize)
 
                     Rectangle {
                         anchors.fill: parent
@@ -685,14 +1063,21 @@ PanelWindow {
                                 anchors.centerIn: parent
                                 width: 30
                                 height: 30
-                                running: thumbnail.status === Image.Loading
+                                running: delegateItem.video
+                                    ? (root.thumbnailRunning
+                                        && root.thumbnailTargetPath === model.filePath)
+                                    : thumbnail.status === Image.Loading
                                 opacity: running ? 0.5 : 0.0
                             }
 
+                            // Imagen original: se muestra directamente, sin
+                            // generar ni modificar nada.
                             Image {
                                 id: thumbnail 
                                 anchors.fill: parent 
-                                source: "file://" + model.filePath 
+                                visible: !delegateItem.video
+                                source: delegateItem.video
+                                    ? "" : root.fileUrl(model.filePath)
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
                                 sourceSize.width: 250
@@ -710,6 +1095,107 @@ PanelWindow {
                                     if (status === Image.Error) {
                                         console.log("Failed to load image at: " + source);
                                     }
+                                }
+                            }
+
+                            // Miniatura JPEG generada con ffmpeg en la caché.
+                            Image {
+                                id: videoThumbnail
+                                anchors.fill: parent
+                                visible: delegateItem.video
+                                    && delegateItem.thumbnailPath !== ""
+                                source: delegateItem.video
+                                    && delegateItem.thumbnailPath !== ""
+                                    ? root.fileUrl(delegateItem.thumbnailPath) : ""
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                sourceSize.width: 250
+                                sourceSize.height: 250
+                                opacity: status === Image.Ready ? 1.0 : 0.0
+
+                                Behavior on opacity {
+                                    NumberAnimation { duration: 250 }
+                                }
+
+                                onStatusChanged: {
+                                    if (status === Image.Error)
+                                        console.log("No se pudo cargar la miniatura "
+                                            + "del vídeo: " + source)
+                                }
+                            }
+
+                            // Marcador para los vídeos: sin miniatura (o
+                            // mientras se genera) se ve un icono de
+                            // reproducción en lugar de una celda vacía.
+                            Column {
+                                anchors.centerIn: parent
+                                spacing: 4
+                                visible: delegateItem.video
+                                    && videoThumbnail.status !== Image.Ready
+
+                                Canvas {
+                                    id: playGlyph
+                                    width: 34
+                                    height: 34
+                                    anchors.horizontalCenter: parent.horizontalCenter
+
+                                    onVisibleChanged: if (visible) requestPaint()
+                                    onPaint: {
+                                        var ctx = getContext("2d")
+                                        ctx.reset()
+                                        ctx.fillStyle = Theme.primary
+                                        ctx.beginPath()
+                                        ctx.moveTo(10, 6)
+                                        ctx.lineTo(28, 17)
+                                        ctx.lineTo(10, 28)
+                                        ctx.closePath()
+                                        ctx.fill()
+                                    }
+
+                                    Connections {
+                                        target: Theme
+                                        function onPrimaryChanged() {
+                                            playGlyph.requestPaint()
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: root.thumbnailRunning
+                                        && root.thumbnailTargetPath === model.filePath
+                                        ? "Generando vista previa…"
+                                        : "Vista previa no disponible"
+                                    color: Theme.primary
+                                    opacity: 0.75
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 10
+                                }
+                            }
+
+                            // Etiqueta de tipo, para distinguir un vistazo de
+                            // imagen y de vídeo aunque la miniatura cargue.
+                            Rectangle {
+                                visible: delegateItem.video
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.margins: 6
+                                height: 18
+                                width: videoBadge.implicitWidth + 12
+                                radius: 9
+                                color: "#cc000000"
+                                border.width: 1
+                                border.color: Theme.primary
+                                opacity: 0.9
+
+                                Text {
+                                    id: videoBadge
+                                    anchors.centerIn: parent
+                                    text: "Vídeo"
+                                    color: Theme.primary
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 9
+                                    font.bold: true
                                 }
                             }
 
@@ -740,24 +1226,10 @@ PanelWindow {
                             cursorShape: Qt.PointingHandCursor
                             
                             onClicked: {
-                                let scriptPath = Quickshell.env("HOME") + "/.config/dotfiles/scripts/dotfiles-wallpaper";
-                                let options = ""
-                                if (advancedOptions.visible) {
-                                    const outputSelection = outputMonitorSelector.currentValue
-                                    const outputParams = outputSelection.isSingleOutput
-                                        ? " --monitor " + outputSelection.name
-                                        : ""
-                                    const positioningParams = " --crop-gravity " + wallpaperPositioningSelector.currentText
-                                    const themingParams = shouldUpdateTheming.checked
-                                        ? ""
-                                        : " --skip-theming"
-                                    options = `${outputParams}${positioningParams}${themingParams}`
-                                }
-                                Quickshell.execDetached([
-                                    "bash",
-                                    "-c",
-                                    scriptPath + " '" + model.filePath + "'" + options
-                                ]);
+                                if (delegateItem.video)
+                                    root.applyVideo(model.filePath)
+                                else
+                                    root.applyImage(model.filePath)
                             }
                         }
                     }

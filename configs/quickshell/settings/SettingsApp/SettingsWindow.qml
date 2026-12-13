@@ -8,7 +8,7 @@ import qs.CustomTheme
 FloatingWindow {
     id: root
     visible: false
-    title: "Ajustes de Dotfiles"
+    title: "Dotfiles Settings"
     implicitWidth: 900
     implicitHeight: 600
 
@@ -256,7 +256,7 @@ FloatingWindow {
                                         Text {
                                             anchors.fill: parent
                                             verticalAlignment: Text.AlignVCenter
-                                            text: "Introduce un valor..."
+                                            text: "Enter value..."
                                             color: Theme.primary
                                             visible: valInput.text === ""
                                             font.family: Theme.fontFamily
