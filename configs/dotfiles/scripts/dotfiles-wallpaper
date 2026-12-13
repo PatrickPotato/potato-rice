@@ -66,9 +66,10 @@ show_help() {
     echo ""
     echo "Parámetros principales:"
     echo "  RUTA_DE_IMAGEN         Ruta de la imagen o vídeo que se usará como fondo."
-    echo "                         Los vídeos se detectan por su extensión: la"
-    echo "                         reproducción la gestiona Quickshell y la paleta"
-    echo "                         se extrae de un fotograma con ffmpeg."
+    echo "                         El tipo se detecta por el contenido (MIME), no"
+    echo "                         por la extensión. La reproducción de vídeo la"
+    echo "                         gestiona Quickshell y la paleta se extrae de un"
+    echo "                         fotograma con ffmpeg."
     echo ""
     echo "Parámetros opcionales:"
     echo "  --effect NOMBRE        Aplica un efecto de fondo concreto."
@@ -86,6 +87,29 @@ show_help() {
 send_notification() {
     [ "$NOTIFICATIONS" = true ] || return
     notify-send -a "dotfiles-wallpaper" -i "preferences-desktop-wallpaper-symbolic" "$1" "$2"
+}
+
+# Detecta el tipo real del archivo. `file --mime-type` mira el contenido, de
+# modo que un vídeo con una extensión inesperada no se trata como imagen ni se
+# renombra. La extensión solo se usa como respaldo si `file` no lo reconoce.
+detect_media_kind() {
+    local path="$1" mime ext
+
+    if command -v file >/dev/null 2>&1; then
+        mime="$(file --mime-type -b -- "$path" 2>/dev/null || true)"
+        case "$mime" in
+            video/*) printf 'video\n'; return 0 ;;
+            image/*) printf 'image\n'; return 0 ;;
+        esac
+    fi
+
+    ext="${path##*.}"
+    ext="${ext,,}"
+    case "$ext" in
+        mp4|webm|mkv|mov|avi|m4v|ogv) printf 'video\n' ;;
+        jpg|jpeg|png|webp|gif|bmp|tif|tiff|avif) printf 'image\n' ;;
+        *) printf 'unknown\n' ;;
+    esac
 }
 
 apply_effect() {
@@ -240,6 +264,26 @@ reload_quickshell() {
     fi
 }
 
+# Pide a Quickshell que restaure el vídeo guardado. Al arrancar, el autostart
+# vuelve a llamar a este script con la ruta de la caché; sin este paso solo se
+# aplicaba la paleta y quedaba visible la última imagen estática.
+restore_video_in_quickshell() {
+    [ "$IS_VIDEO" = true ] || return 0
+
+    if ! command -v qs >/dev/null 2>&1; then
+        warn "Quickshell no está disponible; el vídeo se restaurará al iniciar la sesión"
+        return 1
+    fi
+
+    if qs ipc call wallpaper restore "$IMAGE_PATH" >/dev/null 2>&1; then
+        info "Quickshell restaurará el fondo animado"
+        return 0
+    fi
+
+    warn "No se pudo pedir a Quickshell que restaure el fondo animado"
+    return 1
+}
+
 reload_pywalfox() {
     type pywalfox >/dev/null 2>&1 || return
     pywalfox update
@@ -377,20 +421,20 @@ fi
 
 IMAGE_PATH="$(realpath "$IMAGE_PATH")"
 
-# Detección automática de vídeo por extensión: así el autostart y cualquier
-# llamada existente funcionan sin tener que añadir --video a mano.
-if [ "$IS_VIDEO" != true ]; then
-    extension="${IMAGE_PATH##*.}"
-    extension="${extension,,}"
-    case "$extension" in
-        mp4|webm|mkv|mov|avi|m4v|ogv)
-            IS_VIDEO=true ;;
-    esac
+# Detección automática por contenido: así el autostart y cualquier llamada
+# existente funcionan sin tener que añadir --video a mano, incluso si el vídeo
+# no tiene una extensión de vídeo. La ruta guardada conserva su extensión.
+MEDIA_KIND="$(detect_media_kind "$IMAGE_PATH")"
+if [ "$IS_VIDEO" = true ]; then
+    MEDIA_KIND="video"
+elif [ "$MEDIA_KIND" = "video" ]; then
+    IS_VIDEO=true
 fi
 
 mkdir -p "$CACHE_FOLDER"
 echo "$IMAGE_PATH" > "$CACHE_FILE"
-info "Caché actualizada: $IMAGE_PATH"
+printf '%s\n' "$MEDIA_KIND" > "$CACHE_FOLDER/current_wallpaper.kind"
+info "Caché actualizada: $IMAGE_PATH ($MEDIA_KIND)"
 
 # Paleta fija (Color sólido, o los antiguos Gris/Negra/Negro puro): el fondo
 # puede cambiar, pero el tema no se recalcula desde él. La elección la guarda
@@ -406,9 +450,11 @@ fi
 # Main
 # ============================================================
 if [ "$IS_VIDEO" = true ]; then
-    # La reproducción del vídeo la hace Quickshell (capa Background); aquí solo
-    # se prepara la paleta. awww y los efectos de imagen no aplican.
+    # La reproducción del vídeo la hace Quickshell (capa Background); aquí se
+    # pide restaurarlo y se prepara la paleta. awww y los efectos de imagen no
+    # aplican.
     info "Fondo animado detectado; awww se omite y Quickshell reproduce el vídeo"
+    restore_video_in_quickshell || true
     if ! extract_video_frame; then
         warn "No se pudo obtener color del vídeo; se conserva el tema actual"
         SKIP_THEMING=true

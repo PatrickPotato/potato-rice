@@ -124,6 +124,31 @@ TestCase {
         compare(LiveWallpaper.returnImage, "/images/original.jpg")
     }
 
+    function test_restore_video_preserves_original_path_and_extension() {
+        // Aunque la extensión no sea de vídeo, el tipo detectado manda: la
+        // ruta debe conservarse exactamente como está guardada.
+        LiveWallpaper.restore("/videos/fondo-animado.mp3", true)
+        compare(LiveWallpaper.active, true)
+        compare(LiveWallpaper.source, "/videos/fondo-animado.mp3")
+        compare(LiveWallpaper.fileName, "fondo-animado.mp3")
+    }
+
+    function test_restore_same_video_does_not_restart_it() {
+        LiveWallpaper.restore("/videos/fondo.mp4", true)
+        const generation = LiveWallpaper.generation
+        LiveWallpaper.restore("/videos/fondo.mp4", true)
+        compare(LiveWallpaper.generation, generation)
+        compare(LiveWallpaper.source, "/videos/fondo.mp4")
+    }
+
+    function test_restore_image_stops_video_and_sets_return_image() {
+        LiveWallpaper.restore("/videos/fondo.mp4", true)
+        LiveWallpaper.restore("/imagenes/fondo.png", false)
+        compare(LiveWallpaper.active, false)
+        compare(LiveWallpaper.source, "")
+        compare(LiveWallpaper.returnImage, "/imagenes/fondo.png")
+    }
+
     function test_waits_for_all_screens_before_starting_next_video() {
         LiveWallpaper.play("/videos/a.mp4")
         LiveWallpaper.surfaceOpened()

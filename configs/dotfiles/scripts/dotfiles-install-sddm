@@ -145,55 +145,22 @@ apply_theme () {
 copy_wallpaper_to_sddm() {
     echo ":: Copiando el fondo actual al tema SDDM..."
 
-    if ! command -v convert &> /dev/null; then
-        echo "ERROR: 'imagemagick' (comando convert) no está instalado. Instálalo para usar esta función."
+    local helper
+    helper="$(dirname "$(readlink -f "$0")")/dotfiles-sddm-background"
+    if [ ! -f "$helper" ]; then
+        echo "ERROR: no se encontró el capturador de fondos '$helper'."
         return 1
     fi
 
-    # Read the actual wallpaper path from the file
-    WALLPAPER_PATH_FILE="$HOME/.cache/dotfiles/current_wallpaper"
-    if [ ! -f "$WALLPAPER_PATH_FILE" ]; then
-        echo "ERROR: no se encontró el archivo de ruta del fondo en '$WALLPAPER_PATH_FILE'."
-        return 1
-    fi
-    SOURCE_WALLPAPER=$(cat "$WALLPAPER_PATH_FILE")
-
-    if [ ! -f "$SOURCE_WALLPAPER" ]; then
-        echo "ERROR: no se encontró el fondo en '$SOURCE_WALLPAPER' (leído de '$WALLPAPER_PATH_FILE')."
+    # El helper detecta el tipo real (imagen o vídeo). Para vídeos extrae un
+    # fotograma y lo guarda como fondo estático; no modifica el archivo
+    # original ni la configuración de SDDM si la captura falla.
+    if ! bash "$helper"; then
+        echo "ERROR: no se pudo preparar la captura para SDDM."
         return 1
     fi
 
-    DEST_WALLPAPER="/usr/share/sddm/themes/dotfiles/backgrounds/default.jpg"
-
-    # Determine file type and convert if necessary
-    MIME_TYPE=$(file --mime-type -b "$SOURCE_WALLPAPER")
-    TEMP_JPG="/tmp/current_wallpaper_sddm.jpg" # Changed temp file name to avoid conflict
-
-    if [[ "$MIME_TYPE" == "image/jpeg" ]]; then
-        cp "$SOURCE_WALLPAPER" "$TEMP_JPG"
-        echo ":: El fondo ya es JPEG. Copiando directamente."
-    elif [[ "$MIME_TYPE" == "image/png" ]]; then
-        echo ":: Convirtiendo el fondo PNG a JPEG..." && convert "$SOURCE_WALLPAPER" "$TEMP_JPG"
-        if [ $? -ne 0 ]; then
-            echo "ERROR: no se pudo convertir el fondo a JPEG."
-            rm -f "$TEMP_JPG"
-            return 1
-        fi
-        echo ":: Fondo convertido a JPEG."
-    else
-        echo "ERROR: formato de fondo no compatible ($MIME_TYPE). Solo se admiten JPEG y PNG."
-        return 1
-    fi
-
-    # Copy to SDDM theme directory
-    echo ":: Copiando el fondo al tema SDDM..." && sudo cp "$TEMP_JPG" "$DEST_WALLPAPER"
-    if [ $? -ne 0 ]; then
-        echo "ERROR: no se pudo copiar el fondo al tema SDDM."
-        rm -f "$TEMP_JPG"
-        return 1
-    fi
-    echo ":: Fondo copiado correctamente al tema SDDM."
-    rm -f "$TEMP_JPG"
+    echo ":: Captura del fondo copiada correctamente al tema SDDM."
     return 0
 }
 
@@ -247,13 +214,13 @@ else
     echo ":: SDDM está instalado y activo."
     echo
     # Using gum choose for multiple options in this state
-    ACTION=$(gum choose --selected.background=$primarycolor --selected.foreground=$onprimarycolor "Instalar tema SDDM" "Copiar fondo a SDDM" "Desactivar SDDM" "Salir")
+    ACTION=$(gum choose --selected.background=$primarycolor --selected.foreground=$onprimarycolor "Instalar tema SDDM" "Copiar fondo o captura a SDDM" "Desactivar SDDM" "Salir")
     
     case $ACTION in
         "Instalar tema SDDM")
             install_theme
             ;;
-        "Copiar fondo a SDDM")
+        "Copiar fondo o captura a SDDM")
             copy_wallpaper_to_sddm
             ;;
         "Desactivar SDDM")

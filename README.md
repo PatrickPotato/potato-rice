@@ -44,9 +44,11 @@ Las diferencias principales con ML4W están explicadas en
 - `sync.sh`, `sync-manifest.tsv` y `sync-excludes.txt`: sincronización explícita
   de los dotfiles activos hacia el repositorio, con vista previa y confirmación.
 - `bootstrap.sh`: instalación de un solo comando para Arch Linux.
-- `tests/test-install.sh`, `tests/test-sync.sh` y
-  `tests/test-wallpaper-qml.sh`: pruebas locales sin tocar el sistema real. La
-  última cubre el cambio entre vídeos del selector de fondos con `qmltestrunner`.
+- `tests/test-install.sh`, `tests/test-sync.sh`,
+  `tests/test-wallpaper-qml.sh`, `tests/test-wallpaper-restore.sh` y
+  `tests/test-wallpaper-sddm.sh`: pruebas locales sin tocar el sistema real. La
+  prueba QML cubre el cambio y la restauración del fondo animado; las dos
+  últimas comprueban la detección por contenido y la captura para SDDM.
 
 ## Instalación rápida en Arch Linux
 

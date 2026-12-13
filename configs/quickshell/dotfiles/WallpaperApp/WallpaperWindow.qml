@@ -82,6 +82,15 @@ PanelWindow {
         function open(): void { root.isOpen = true }   
         function close(): void { root.isOpen = false }
         function isOpen(): bool { return root.isOpen }
+
+        // Usado por dotfiles-wallpaper al arrancar o al aplicar un vídeo desde
+        // la terminal. La ruta ya viene validada como vídeo por el script.
+        function restore(path): void {
+            const cleaned = (path || "").trim()
+            if (cleaned === "")
+                return
+            LiveWallpaper.restore(cleaned, true)
+        }
     }
 
     property string defaultWallpaperFolder: Quickshell.env("HOME") + "/.config/dotfiles/wallpapers"
@@ -159,8 +168,9 @@ PanelWindow {
         }
     }
 
-    // Última imagen estática aplicada. Se conserva como fondo de retorno
-    // mientras se reproducen vídeos; cambiar de vídeo no la reemplaza.
+    // Último fondo guardado. Se conserva la imagen estática de retorno mientras
+    // se reproducen vídeos; cambiar de vídeo no la reemplaza. Al volver a
+    // iniciar la sesión, si la ruta guardada es un vídeo se restaura también.
     property string currentWallpaperCacheFile:
         Quickshell.env("HOME") + "/.cache/dotfiles/current_wallpaper"
 
@@ -169,18 +179,77 @@ PanelWindow {
         path: Qt.url(root.currentWallpaperCacheFile)
         blockLoading: true
         watchChanges: true
-        onLoaded: root.rememberCurrentImage(this.text())
+        onLoaded: root.detectCurrentWallpaper(this.text())
         onFileChanged: {
             this.reload()
-            root.rememberCurrentImage(this.text())
+            root.detectCurrentWallpaper(this.text())
         }
     }
 
-    function rememberCurrentImage(value): void {
+    // El tipo se detecta con `file` sobre el contenido, no por la extensión.
+    // Así una ruta .mp3 que en realidad contiene vídeo se restaura como vídeo
+    // y nunca se renombra ni se convierte en una imagen falsa.
+    property string pendingMediaPath: ""
+    property string probeMediaPath: ""
+
+    Process {
+        id: mediaProbe
+        command: []
+        property bool wasStarted: false
+
+        stdout: StdioCollector {
+            id: mediaProbeOutput
+        }
+
+        onStarted: wasStarted = true
+        onExited: function(code) {
+            wasStarted = false
+            const path = root.probeMediaPath
+            root.probeMediaPath = ""
+            if (path !== "") {
+                let isVideo = root.isVideoPath(path)
+                if (code === 0) {
+                    const mime = mediaProbeOutput.text.trim().toLowerCase()
+                    if (mime.indexOf("video/") === 0)
+                        isVideo = true
+                    else if (mime.indexOf("image/") === 0)
+                        isVideo = false
+                }
+                LiveWallpaper.restore(path, isVideo)
+            }
+            root.startMediaProbe()
+        }
+        onRunningChanged: {
+            // QProcess no emite `exited` si el ejecutable no llega a arrancar
+            // (por ejemplo, si `file` no está instalado).
+            if (!running && !wasStarted && root.probeMediaPath !== "") {
+                const path = root.probeMediaPath
+                root.probeMediaPath = ""
+                LiveWallpaper.restore(path, root.isVideoPath(path))
+                root.startMediaProbe()
+            }
+        }
+    }
+
+    function detectCurrentWallpaper(value): void {
         const path = (value || "").trim()
-        if (path === "" || root.isVideoPath(path))
+        if (path === "")
             return
-        LiveWallpaper.rememberImage(path)
+        if (path === root.pendingMediaPath && mediaProbe.running)
+            return
+
+        root.pendingMediaPath = path
+        root.startMediaProbe()
+    }
+
+    function startMediaProbe(): void {
+        if (mediaProbe.running || root.pendingMediaPath === "")
+            return
+
+        root.probeMediaPath = root.pendingMediaPath
+        root.pendingMediaPath = ""
+        mediaProbe.command = ["file", "--mime-type", "-b", "--", root.probeMediaPath]
+        mediaProbe.running = true
     }
 
     // --- LIVE WALLPAPER / VÍDEO ---

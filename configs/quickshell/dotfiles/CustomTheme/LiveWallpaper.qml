@@ -41,6 +41,24 @@ QtObject {
         root.returnImage = path
     }
 
+    // Restaura el fondo guardado sin asumir nada por la extensión. El tipo se
+    // decide fuera (MIME) y la ruta se conserva tal cual.
+    function restore(path: string, isVideo: bool): void {
+        if (!path || path === "")
+            return
+
+        if (isVideo) {
+            if (root.source === path || root.pendingSource === path)
+                return
+            root.play(path)
+            return
+        }
+
+        if (root.active || root.source !== "" || root.pendingSource !== "")
+            root.stop()
+        root.rememberImage(path)
+    }
+
     function play(path: string): void {
         if (!path || path === "")
             return

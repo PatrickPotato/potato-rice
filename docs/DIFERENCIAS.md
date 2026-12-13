@@ -57,7 +57,11 @@ Este repositorio usa `dotfiles-cliphist` con estas reglas:
 - Reutiliza las variantes si el fondo no cambió.
 - Evita repetir `magick` en cada cambio o recarga.
 - Permite elegir monitor de salida, posición, efecto y carpeta de fondos.
+- Detecta imágenes y vídeos por el contenido (MIME), conserva la ruta original
+  y restaura el vídeo configurado al volver a iniciar la sesión.
 - Se integra con Quickshell y con el tema generado por `matugen`.
+- Para SDDM genera una captura estática del vídeo y la activa en el tema sin
+  modificar la configuración si la captura falla.
 
 ## Actualizaciones del sistema
 
@@ -103,6 +107,12 @@ componentes, iconos, fondos y configuración. No depende de que
 ML4W SDDM, y conserva la atribución y la licencia GPL-3.0-or-later.
 
 La configuración usa fechas y textos en español (`locale = "es_MX"`).
+
+El QML del tema puede reproducir vídeo con QtMultimedia, pero la opción
+«Copiar fondo o captura a SDDM» usa una captura JPEG estática. Así el greeter no
+depende de los códecs del sistema ni del rendimiento de la reproducción durante
+el arranque. Si la captura falla, no se modifica el fondo ni la configuración
+anteriores.
 
 ## Lo que se conserva de ML4W
 

@@ -1,0 +1,225 @@
+#!/usr/bin/env bash
+
+# Genera el fondo estático que usa el tema SDDM a partir del fondo actual.
+#
+# Para imágenes convierte/copia el archivo a JPEG. Para vídeos extrae un
+# fotograma con ffmpeg. En ningún caso renombra ni modifica el fondo original:
+# la ruta y su extensión se conservan en la caché de dotfiles-wallpaper.
+#
+# Si la captura falla, el destino anterior y la configuración de SDDM quedan
+# intactos.
+
+set -u
+
+CACHE_FILE="${DOTFILES_SDDM_WALLPAPER_CACHE:-$HOME/.cache/dotfiles/current_wallpaper}"
+THEME_DIR="${DOTFILES_SDDM_THEME_DIR:-/usr/share/sddm/themes/dotfiles}"
+DEST="${DOTFILES_SDDM_BACKGROUND:-$THEME_DIR/backgrounds/default.jpg}"
+CONFIG_FILE="${DOTFILES_SDDM_THEME_CONFIG:-$THEME_DIR/configs/dotfiles.conf}"
+FFMPEG_BIN="${DOTFILES_FFMPEG:-ffmpeg}"
+TMP_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles"
+TMP_IMAGE="$TMP_DIR/sddm-background.$$.jpg"
+TMP_CONFIG="$TMP_DIR/sddm-dotfiles.conf.$$"
+TMP_DEST="${DEST}.tmp.$$"
+TMP_CONFIG_DEST="${CONFIG_FILE}.tmp.$$"
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+info()  { echo -e "${GREEN}[INFO]${NC} $1" >&2; }
+warn()  { echo -e "${YELLOW}[WARN]${NC} $1" >&2; }
+error() { echo -e "${RED}[ERROR]${NC} $1" >&2; }
+
+cleanup() {
+    rm -f -- "$TMP_IMAGE" "$TMP_CONFIG" "$TMP_DEST" "$TMP_CONFIG_DEST"
+}
+trap cleanup EXIT
+
+mime_type() {
+    file --mime-type -b -- "$1" 2>/dev/null || true
+}
+
+media_kind() {
+    local path="$1" mime ext
+
+    mime="$(mime_type "$path")"
+    case "$mime" in
+        video/*) printf 'video\n'; return 0 ;;
+        image/*) printf 'image\n'; return 0 ;;
+    esac
+
+    # Respaldo por extensión solo si `file` no reconoce el contenido.
+    ext="${path##*.}"
+    ext="${ext,,}"
+    case "$ext" in
+        mp4|webm|mkv|mov|avi|m4v|ogv) printf 'video\n' ;;
+        jpg|jpeg|png|webp|gif|bmp|tif|tiff|avif) printf 'image\n' ;;
+        *) printf 'unknown\n' ;;
+    esac
+}
+
+run_root() {
+    if (( EUID == 0 )); then
+        "$@"
+    else
+        sudo "$@"
+    fi
+}
+
+update_theme_config() {
+    local destination_name="$1"
+
+    if [[ ! -f "$CONFIG_FILE" ]]; then
+        warn "No se encontró '$CONFIG_FILE'; la captura no se activará automáticamente."
+        return 1
+    fi
+
+    if ! awk -v bg="$destination_name" '
+        BEGIN { section = "" }
+        /^\[/ { section = $0 }
+        section == "[LoginScreen]" && /^[[:space:]]*background[[:space:]]*=/ {
+            print "background = \"" bg "\""
+            next
+        }
+        section == "[LockScreen]" && /^[[:space:]]*background[[:space:]]*=/ {
+            print "background = \"" bg "\""
+            next
+        }
+        { print }
+    ' "$CONFIG_FILE" > "$TMP_CONFIG"; then
+        error "No se pudo preparar la configuración de SDDM."
+        return 1
+    fi
+
+    if ! grep -q '^background = "'"$destination_name"'"$' "$TMP_CONFIG"; then
+        error "La configuración del tema SDDM no contiene las secciones LoginScreen/LockScreen esperadas."
+        return 1
+    fi
+
+    # Igual que con la imagen: primero un temporal y luego un reemplazo
+    # atómico. Si falla, la configuración anterior queda intacta.
+    if ! run_root cp -- "$TMP_CONFIG" "$TMP_CONFIG_DEST"; then
+        error "No se pudo copiar la configuración temporal de SDDM."
+        return 1
+    fi
+    if ! run_root mv -f -- "$TMP_CONFIG_DEST" "$CONFIG_FILE"; then
+        error "No se pudo activar la nueva configuración de SDDM."
+        return 1
+    fi
+    return 0
+}
+
+if ! command -v file >/dev/null 2>&1; then
+    error "El comando 'file' no está instalado; no se puede detectar el tipo del fondo."
+    exit 1
+fi
+
+if [[ ! -f "$CACHE_FILE" ]]; then
+    error "No se encontró la ruta del fondo actual en '$CACHE_FILE'."
+    exit 1
+fi
+
+SOURCE_WALLPAPER="$(cat "$CACHE_FILE")"
+if [[ -z "$SOURCE_WALLPAPER" ]]; then
+    error "El archivo '$CACHE_FILE' está vacío; no hay un fondo que copiar."
+    exit 1
+fi
+if [[ ! -f "$SOURCE_WALLPAPER" ]]; then
+    error "No se encontró el fondo en '$SOURCE_WALLPAPER' (leído de '$CACHE_FILE')."
+    exit 1
+fi
+
+KIND="$(media_kind "$SOURCE_WALLPAPER")"
+SOURCE_MIME="$(mime_type "$SOURCE_WALLPAPER")"
+
+mkdir -p -- "$TMP_DIR" || {
+    error "No se pudo crear la carpeta temporal '$TMP_DIR'."
+    exit 1
+}
+
+case "$KIND" in
+    image)
+        if [[ "$SOURCE_MIME" == "image/jpeg" ]]; then
+            info "El fondo ya es JPEG; preparando la copia."
+            if ! cp -- "$SOURCE_WALLPAPER" "$TMP_IMAGE"; then
+                error "No se pudo copiar la imagen JPEG."
+                exit 1
+            fi
+        else
+            info "Convirtiendo la imagen ($SOURCE_MIME) a JPEG..."
+            if command -v magick >/dev/null 2>&1; then
+                if ! magick "$SOURCE_WALLPAPER" "$TMP_IMAGE"; then
+                    error "No se pudo convertir la imagen a JPEG con ImageMagick."
+                    exit 1
+                fi
+            elif command -v convert >/dev/null 2>&1; then
+                if ! convert "$SOURCE_WALLPAPER" "$TMP_IMAGE"; then
+                    error "No se pudo convertir la imagen a JPEG con ImageMagick."
+                    exit 1
+                fi
+            else
+                error "Se necesita ImageMagick (magick o convert) para convertir '$SOURCE_MIME' a JPEG."
+                exit 1
+            fi
+        fi
+        ;;
+    video)
+        if ! command -v "$FFMPEG_BIN" >/dev/null 2>&1; then
+            error "El fondo es un vídeo y ffmpeg no está instalado; no se puede generar la captura para SDDM."
+            exit 1
+        fi
+
+        info "El fondo es un vídeo ($SOURCE_MIME); capturando un fotograma..."
+        captured=false
+        # Se prueba 1 s para evitar fundidos iniciales y 0 s para vídeos muy
+        # cortos. El archivo original nunca se modifica.
+        for seek in 1 0; do
+            if "$FFMPEG_BIN" -hide_banner -loglevel error -y -ss "$seek" \
+                    -i "$SOURCE_WALLPAPER" -frames:v 1 -q:v 2 "$TMP_IMAGE" 2>/dev/null \
+                    && [[ -s "$TMP_IMAGE" ]]; then
+                captured=true
+                break
+            fi
+        done
+
+        if [[ "$captured" != true ]]; then
+            error "No se pudo capturar un fotograma del vídeo '$SOURCE_WALLPAPER'. Comprueba que ffmpeg esté instalado y que el archivo no esté dañado."
+            exit 1
+        fi
+        ;;
+    *)
+        error "Tipo de fondo no compatible ('$SOURCE_MIME'). Se esperaba una imagen o un vídeo."
+        exit 1
+        ;;
+esac
+
+CAPTURE_MIME="$(mime_type "$TMP_IMAGE")"
+case "$CAPTURE_MIME" in
+    image/jpeg|image/*) ;;
+    *)
+        error "La captura generada no es una imagen válida ('$CAPTURE_MIME'). No se modificará el fondo de SDDM."
+        exit 1
+        ;;
+esac
+
+# Se copia a un temporal dentro del tema y se reemplaza de forma atómica. Así
+# un fallo de permisos o de copia no destruye el fondo anterior de SDDM.
+if ! run_root mkdir -p -- "$(dirname "$DEST")"; then
+    error "No se pudo crear el directorio del tema SDDM '$THEME_DIR'."
+    exit 1
+fi
+if ! run_root cp -- "$TMP_IMAGE" "$TMP_DEST"; then
+    error "No se pudo copiar la captura al tema SDDM."
+    exit 1
+fi
+if ! run_root mv -f -- "$TMP_DEST" "$DEST"; then
+    error "No se pudo instalar la captura en '$DEST'."
+    exit 1
+fi
+
+if ! update_theme_config "$(basename "$DEST")"; then
+    error "La captura se guardó en '$DEST', pero no se pudo activar en la configuración del tema SDDM."
+    exit 1
+fi
+
+info "Captura guardada y activada como fondo estático de SDDM en '$DEST'."
