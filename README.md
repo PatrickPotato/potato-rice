@@ -36,6 +36,7 @@ Las diferencias principales con ML4W están explicadas en
 - `configs/quickshell/overview/`: módulo standalone de vista general modificado.
 - `configs/quickshell/settings/`: paleta y ajustes de la sesión.
 - `configs/rofi/`: menús de Hyprland, capturas, OCR y portapapeles.
+- `configs/fastfetch/`: configuración y logo de Fastfetch.
 - `configs/sddm/`: configuración general y tema SDDM completo en español.
 - `configs/librewolf/`: preferencias mínimas, tema `userChrome`/`userContent` y
   hojas GTK del tema usado.
@@ -45,10 +46,12 @@ Las diferencias principales con ML4W están explicadas en
   de los dotfiles activos hacia el repositorio, con vista previa y confirmación.
 - `bootstrap.sh`: instalación de un solo comando para Arch Linux.
 - `tests/test-install.sh`, `tests/test-sync.sh`,
-  `tests/test-wallpaper-qml.sh`, `tests/test-wallpaper-restore.sh` y
-  `tests/test-wallpaper-sddm.sh`: pruebas locales sin tocar el sistema real. La
-  prueba QML cubre el cambio y la restauración del fondo animado; las dos
-  últimas comprueban la detección por contenido y la captura para SDDM.
+  `tests/test-wallpaper-qml.sh`, `tests/test-wallpaper-restore.sh`,
+  `tests/test-wallpaper-backup.sh` y `tests/test-wallpaper-sddm.sh`: pruebas
+  locales sin tocar el sistema real. La prueba QML cubre el cambio y la
+  restauración del fondo animado; `test-wallpaper-restore.sh` comprueba la
+  detección por contenido, `test-wallpaper-backup.sh` la captura y el fotograma
+  de arranque, y `test-wallpaper-sddm.sh` la captura para SDDM.
 
 ## Instalación rápida en Arch Linux
 
@@ -107,6 +110,7 @@ y luego confirmación por archivo. Antes de reemplazar algo crea una copia en
 ./install.sh --component dotfiles-base --component hyprland-config
 ./install.sh --component quickshell-dotfiles --component rofi-config
 ./install.sh --component clipboard
+./install.sh --component fastfetch-config
 ./install.sh --component sddm-spanish --allow-system
 ```
 
@@ -135,8 +139,8 @@ revisada. Los detalles y ejemplos están en
 - `bash`, `coreutils`, `findutils`, `grep`, `sed` y `gawk`.
 - Para la instalación por `curl`: `curl` y `tar`.
 - Dependencias por componente: `quickshell`, `hyprland`, `rofi`, `cliphist`,
-  `wl-clipboard`, `imagemagick`, `pacman-contrib`, `sddm` y Qt 6 cuando
-  corresponda. `bootstrap.sh` instala una base amplia de paquetes oficiales.
+  `wl-clipboard`, `imagemagick`, `pacman-contrib`, `fastfetch`, `sddm` y Qt 6
+  cuando corresponda. `bootstrap.sh` instala una base amplia de paquetes oficiales.
 
 Algunos módulos QML invocan herramientas opcionales como `wpctl`,
 `brightnessctl`, `kitty`, `nwg-displays`, `matugen` o `qt6ct`. El instalador no

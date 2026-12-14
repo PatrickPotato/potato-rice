@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+
+# Muestra con awww el fotograma estático guardado para el fondo animado actual.
+#
+# Uso: dotfiles-video-backup apply
+#
+# Se usa al arrancar la sesión, antes de iniciar Quickshell, para que el primer
+# fondo visible sea un frame del propio vídeo y no el último fondo estático.
+# No captura ni modifica el vídeo: solo aplica la imagen ya guardada por
+# dotfiles-wallpaper, y únicamente si su firma coincide con el vídeo actual.
+
+set -u
+
+CACHE_FILE="${DOTFILES_VIDEO_CACHE:-$HOME/.cache/dotfiles/current_wallpaper}"
+KIND_FILE="${DOTFILES_VIDEO_KIND:-$HOME/.cache/dotfiles/current_wallpaper.kind}"
+BACKUP="${DOTFILES_VIDEO_BACKUP:-$HOME/.cache/dotfiles/video_wallpaper.jpg}"
+BACKUP_INFO="${DOTFILES_VIDEO_BACKUP_INFO:-$HOME/.cache/dotfiles/video_wallpaper.source}"
+AWWW_BIN="${DOTFILES_AWWW:-awww}"
+CROP_GRAVITY="${DOTFILES_VIDEO_CROP_GRAVITY:-center}"
+
+RED='\033[0;31m'
+YELLOW='\033[1;33m'
+
+warn()  { echo -e "${YELLOW}[WARN]${NC} $1" >&2; }
+error() { echo -e "${RED}[ERROR]${NC} $1" >&2; }
+
+if [[ "${1:-}" != "apply" ]]; then
+    error "Uso: dotfiles-video-backup apply"
+    exit 1
+fi
+
+if [[ "$(cat "$KIND_FILE" 2>/dev/null || true)" != "video" ]]; then
+    # Un fondo estático no necesita respaldo: awww conserva su propia caché.
+    exit 0
+fi
+
+if [[ ! -s "$BACKUP" ]]; then
+    warn "No hay un fotograma de respaldo guardado para el vídeo actual."
+    exit 1
+fi
+
+VIDEO="$(cat "$CACHE_FILE" 2>/dev/null || true)"
+if [[ -z "$VIDEO" || ! -f "$VIDEO" ]]; then
+    warn "No se encontró el vídeo guardado '$VIDEO'; se omite el respaldo."
+    exit 1
+fi
+
+SIGNATURE="$VIDEO|$(stat -c '%s|%Y' "$VIDEO" 2>/dev/null || true)"
+if [[ "$(cat "$BACKUP_INFO" 2>/dev/null || true)" != "$SIGNATURE" ]]; then
+    warn "El fotograma guardado no corresponde al vídeo actual; se omite."
+    exit 1
+fi
+
+if ! command -v "$AWWW_BIN" >/dev/null 2>&1; then
+    warn "awww no está disponible; no se puede mostrar el respaldo estático."
+    exit 1
+fi
+
+# awww-daemon puede tardar unos instantes en aceptar peticiones al arrancar.
+# Se espera hasta 5 s porque este script corre antes que Quickshell: si se
+# rinde demasiado pronto, awww restaura su imagen anterior y se ve el fondo
+# estático viejo hasta que arranca el vídeo.
+count=0
+until "$AWWW_BIN" query >/dev/null 2>&1; do
+    count=$((count + 1))
+    if (( count >= 50 )); then
+        warn "awww no respondió; se omite el fotograma de respaldo."
+        exit 1
+    fi
+    sleep 0.1
+done
+
+if ! "$AWWW_BIN" img "$BACKUP" --resize crop --crop-gravity "$CROP_GRAVITY" \
+        --transition-type none >/dev/null 2>&1; then
+    warn "No se pudo aplicar el fotograma de respaldo con awww."
+    exit 1
+fi
+
+echo "Fotograma de respaldo aplicado: $BACKUP" >&2
+exit 0

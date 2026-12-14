@@ -47,6 +47,7 @@ declare -A CMD_PACKAGE=(
   [cliphist]="cliphist"
   [rofi]="rofi"
   [wl-copy]="wl-clipboard"
+  [fastfetch]="fastfetch"
 )
 
 usage() {
@@ -67,6 +68,7 @@ Componentes:
   hyprland-config     Configuración base de Hyprland en ~/.config/hypr
   sddm-spanish        /etc/sddm.conf y tema SDDM completo en español (requiere --allow-system)
   shell-history       Instala ~/.bashrc_custom y ~/.zshrc_custom (no edita .bashrc ni .zshrc)
+  fastfetch-config    Configuración y logo de Fastfetch en ~/.config/fastfetch
   all                 Todos los componentes
 
 Opciones:
@@ -144,7 +146,7 @@ if ((${#COMPONENTS[@]} == 0)); then
   COMPONENTS+=(all)
 fi
 
-valid_components=(librewolf-profile librewolf-gtk-theme dotfiles-base clipboard rofi-config quickshell-dotfiles quickshell-overview hyprland-config sddm-spanish shell-history)
+valid_components=(librewolf-profile librewolf-gtk-theme dotfiles-base clipboard rofi-config quickshell-dotfiles quickshell-overview hyprland-config sddm-spanish shell-history fastfetch-config)
 selected=()
 for c in "${COMPONENTS[@]}"; do
   if [[ "$c" == "all" ]]; then
@@ -227,6 +229,8 @@ check_dependencies() {
         need_cmd hyprctl ;;
       hyprland-config)
         need_cmd hyprctl ;;
+      fastfetch-config)
+        need_cmd fastfetch ;;
       sddm-spanish)
         if ((ALLOW_SYSTEM)); then
           need_cmd sddm
@@ -392,6 +396,9 @@ build_plan() {
       shell-history)
         add_plan "$c" "$REPO_DIR/configs/shell/bashrc_custom" "$TARGET/.bashrc_custom" "Desactiva historial interactivo en bash" 0
         add_plan "$c" "$REPO_DIR/configs/shell/zshrc_custom" "$TARGET/.zshrc_custom" "Comentario de personalización local de zsh" 0
+        ;;
+      fastfetch-config)
+        add_tree "$c" "$REPO_DIR/configs/fastfetch" "$TARGET/.config/fastfetch" "Configuración y logo de Fastfetch" 0
         ;;
     esac
   done

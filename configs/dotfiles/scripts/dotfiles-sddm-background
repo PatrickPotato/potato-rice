@@ -15,6 +15,7 @@ CACHE_FILE="${DOTFILES_SDDM_WALLPAPER_CACHE:-$HOME/.cache/dotfiles/current_wallp
 THEME_DIR="${DOTFILES_SDDM_THEME_DIR:-/usr/share/sddm/themes/dotfiles}"
 DEST="${DOTFILES_SDDM_BACKGROUND:-$THEME_DIR/backgrounds/default.jpg}"
 CONFIG_FILE="${DOTFILES_SDDM_THEME_CONFIG:-$THEME_DIR/configs/dotfiles.conf}"
+FRAME_HELPER="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)/dotfiles-video-frame"
 FFMPEG_BIN="${DOTFILES_FFMPEG:-ffmpeg}"
 TMP_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles"
 TMP_IMAGE="$TMP_DIR/sddm-background.$$.jpg"
@@ -164,25 +165,16 @@ case "$KIND" in
         fi
         ;;
     video)
-        if ! command -v "$FFMPEG_BIN" >/dev/null 2>&1; then
-            error "El fondo es un vídeo y ffmpeg no está instalado; no se puede generar la captura para SDDM."
+        if [[ ! -f "$FRAME_HELPER" ]]; then
+            error "No se encontró el capturador de fotogramas '$FRAME_HELPER'."
             exit 1
         fi
 
         info "El fondo es un vídeo ($SOURCE_MIME); capturando un fotograma..."
-        captured=false
-        # Se prueba 1 s para evitar fundidos iniciales y 0 s para vídeos muy
-        # cortos. El archivo original nunca se modifica.
-        for seek in 1 0; do
-            if "$FFMPEG_BIN" -hide_banner -loglevel error -y -ss "$seek" \
-                    -i "$SOURCE_WALLPAPER" -frames:v 1 -q:v 2 "$TMP_IMAGE" 2>/dev/null \
-                    && [[ -s "$TMP_IMAGE" ]]; then
-                captured=true
-                break
-            fi
-        done
-
-        if [[ "$captured" != true ]]; then
+        # La captura vive en dotfiles-video-frame para compartirla con el
+        # respaldo estático del escritorio. El vídeo original nunca se modifica.
+        if ! DOTFILES_FFMPEG="$FFMPEG_BIN" bash "$FRAME_HELPER" \
+                "$SOURCE_WALLPAPER" "$TMP_IMAGE" 1920; then
             error "No se pudo capturar un fotograma del vídeo '$SOURCE_WALLPAPER'. Comprueba que ffmpeg esté instalado y que el archivo no esté dañado."
             exit 1
         fi

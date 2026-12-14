@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+
+# Extrae un fotograma de un vídeo y lo guarda como JPEG.
+#
+# Uso: dotfiles-video-frame VÍDEO SALIDA.jpg [ANCHO_MAX]
+#
+# Lo usan tanto el fondo animado del escritorio como el capturador del tema
+# SDDM. No modifica el vídeo original: primero escribe un temporal en la misma
+# carpeta que la salida y solo lo reemplaza si la captura es válida.
+
+set -u
+
+VIDEO="${1:-}"
+OUTPUT="${2:-}"
+MAX_WIDTH="${3:-1920}"
+FFMPEG_BIN="${DOTFILES_FFMPEG:-ffmpeg}"
+
+RED='\033[0;31m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+warn()  { echo -e "${YELLOW}[WARN]${NC} $1" >&2; }
+error() { echo -e "${RED}[ERROR]${NC} $1" >&2; }
+
+if [[ -z "${VIDEO:-}" || -z "${OUTPUT:-}" ]]; then
+    error "Uso: dotfiles-video-frame VÍDEO SALIDA.jpg [ANCHO_MAX]"
+    exit 1
+fi
+if [[ ! -f "$VIDEO" ]]; then
+    error "No se encontró el vídeo '$VIDEO'."
+    exit 1
+fi
+if ! [[ "$MAX_WIDTH" =~ ^[0-9]+$ ]] || (( MAX_WIDTH <= 0 )); then
+    error "El ancho máximo debe ser un número positivo."
+    exit 1
+fi
+
+TMP_OUTPUT="${OUTPUT}.tmp.$$"
+cleanup() { rm -f -- "$TMP_OUTPUT"; }
+trap cleanup EXIT
+
+mkdir -p -- "$(dirname "$OUTPUT")" || {
+    error "No se pudo crear la carpeta de salida '$(dirname "$OUTPUT")'."
+    exit 1
+}
+
+if ! command -v "$FFMPEG_BIN" >/dev/null 2>&1; then
+    error "ffmpeg no está instalado; no se puede capturar un fotograma del vídeo."
+    exit 1
+fi
+
+# 1 s suele evitar fundidos iniciales; 0 s cubre los vídeos más cortos.
+for seek in 1 0; do
+    if "$FFMPEG_BIN" -hide_banner -loglevel error -y -ss "$seek" \
+            -i "$VIDEO" -frames:v 1 \
+            -vf "scale='min(${MAX_WIDTH},iw)':-2" \
+            -c:v mjpeg -f image2 -q:v 2 "$TMP_OUTPUT" 2>/dev/null \
+            && [[ -s "$TMP_OUTPUT" ]]; then
+        if command -v file >/dev/null 2>&1; then
+            mime="$(file --mime-type -b -- "$TMP_OUTPUT" 2>/dev/null || true)"
+            case "$mime" in
+                image/*) ;;
+                *)
+                    warn "La captura de '$VIDEO' no es una imagen válida ('$mime')."
+                    continue
+                    ;;
+            esac
+        fi
+        if mv -f -- "$TMP_OUTPUT" "$OUTPUT"; then
+            exit 0
+        fi
+    fi
+done
+
+error "No se pudo capturar un fotograma de '$VIDEO'. Comprueba que ffmpeg esté instalado y que el archivo no esté dañado."
+exit 1

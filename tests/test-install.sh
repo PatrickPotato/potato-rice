@@ -35,6 +35,12 @@ else
   bad "--list no muestra shell-history"
 fi
 
+if "$INSTALL" --list | grep -q 'fastfetch-config'; then
+  ok "--list muestra el componente de Fastfetch"
+else
+  bad "--list no muestra fastfetch-config"
+fi
+
 if out="$(SYSTEM_CONFIGS_OS_RELEASE="$TMP/os-arch" "$INSTALL" --dry-run --target "$TMP/dry" --component shell-history)" \
   && [[ "$out" == *"VISTA PREVIA"* ]] \
   && [[ "$out" == *"No se escribió"* ]] \
@@ -148,6 +154,26 @@ if [[ -x "$TMP/dotfiles/.config/dotfiles/scripts/dotfiles-wallpaper" ]] \
   ok "instala la base de dotfiles con permisos de ejecución"
 else
   bad "no instaló la base de dotfiles o perdió el permiso de ejecución"
+fi
+
+mkdir -p "$TMP/fastfetchstate"
+SYSTEM_CONFIGS_OS_RELEASE="$TMP/os-arch" "$INSTALL" --apply --yes --force --ignore-missing-deps \
+  --target "$TMP/fastfetch" --state-dir "$TMP/fastfetchstate" --component fastfetch-config >/dev/null
+if cmp -s "$REPO_DIR/configs/fastfetch/config.jsonc" "$TMP/fastfetch/.config/fastfetch/config.jsonc" \
+  && cmp -s "$REPO_DIR/configs/fastfetch/Fast.png" "$TMP/fastfetch/.config/fastfetch/Fast.png"; then
+  ok "instala la configuración y el logo de Fastfetch sin modificarlos"
+else
+  bad "no instaló la configuración de Fastfetch o cambió su contenido"
+fi
+
+mkdir -p "$TMP/ffkeep/.config/fastfetch" "$TMP/ffkeepstate"
+printf 'configuración personal\n' > "$TMP/ffkeep/.config/fastfetch/config.jsonc"
+SYSTEM_CONFIGS_OS_RELEASE="$TMP/os-arch" "$INSTALL" --apply --yes --ignore-missing-deps \
+  --target "$TMP/ffkeep" --state-dir "$TMP/ffkeepstate" --component fastfetch-config >/dev/null
+if grep -q '^configuración personal$' "$TMP/ffkeep/.config/fastfetch/config.jsonc"; then
+  ok "sin --force respeta la configuración de Fastfetch existente"
+else
+  bad "sobrescribió la configuración de Fastfetch existente sin --force"
 fi
 
 mkdir -p "$TMP/rofistate"

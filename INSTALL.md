@@ -82,6 +82,7 @@ Si algo falla, se detiene con un mensaje y no continúa con el siguiente archivo
 | `hyprland-config` | Configuración base de Hyprland, reglas, animaciones y scripts en `~/.config/hypr/`. |
 | `sddm-spanish` | `/etc/sddm.conf` y tema SDDM completo en `/usr/share/sddm/themes/dotfiles`. Requiere `--allow-system`. |
 | `shell-history` | `~/.bashrc_custom` y `~/.zshrc_custom`. No edita `.bashrc` ni `.zshrc`. |
+| `fastfetch-config` | `config.jsonc` y `Fast.png` en `~/.config/fastfetch/`. |
 
 Puedes combinar varios componentes repitiendo `--component`. `all` instala
 todos.
@@ -115,6 +116,7 @@ pertenecen a esa dependencia, no a este proyecto.
 | `quickshell-dotfiles` | `qs`, `hyprctl` | `quickshell`, `hyprland` |
 | `quickshell-overview` | `qs`, `hyprctl` | `quickshell`, `hyprland` |
 | `hyprland-config` | `hyprctl` | `hyprland` |
+| `fastfetch-config` | `fastfetch` | `fastfetch` |
 | `sddm-spanish` | `sddm`, Qt 6 (`qml6` o `pkg-config Qt6Quick`), `sudo` si no eres root | `sddm`, `qt6-declarative`, `sudo` |
 | `librewolf-gtk-theme` | GTK 4 / libadwaita | Sin comprobación automática de versión |
 
@@ -135,6 +137,7 @@ para copiar archivos.
 ./install.sh --component dotfiles-base --component hyprland-config
 ./install.sh --component clipboard --component rofi-config
 ./install.sh --component quickshell-dotfiles --component quickshell-overview
+./install.sh --component fastfetch-config
 ```
 
 ## SDDM

@@ -59,6 +59,10 @@ Este repositorio usa `dotfiles-cliphist` con estas reglas:
 - Permite elegir monitor de salida, posición, efecto y carpeta de fondos.
 - Detecta imágenes y vídeos por el contenido (MIME), conserva la ruta original
   y restaura el vídeo configurado al volver a iniciar la sesión.
+- Guarda un fotograma del vídeo como fondo estático de arranque. Quickshell
+  pinta el vídeo sobre ese mismo fotograma, así no aparece el fondo anterior
+  mientras se crea la superficie. Al cambiar de vídeo o volver a una imagen, la
+  captura se invalida o se elimina.
 - Se integra con Quickshell y con el tema generado por `matugen`.
 - Para SDDM genera una captura estática del vídeo y la activa en el tema sin
   modificar la configuración si la captura falla.

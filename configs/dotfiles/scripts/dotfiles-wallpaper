@@ -20,6 +20,13 @@ DEFAULT_WALLPAPER="$HOME/.config/dotfiles/wallpapers/default.jpg"
 BLURRED_WALLPAPER="$CACHE_FOLDER/blurred_wallpaper.png"
 SQUARE_WALLPAPER="$CACHE_FOLDER/square_wallpaper.png"
 RASI_FILE="$CACHE_FOLDER/current_wallpaper.rasi"
+# Fotograma del vídeo usado como fondo estático mientras Quickshell aún no
+# pinta el vídeo (arranque o cambio de superficie). El .source guarda la
+# firma del vídeo para no reutilizar una captura obsoleta.
+VIDEO_BACKUP="$CACHE_FOLDER/video_wallpaper.jpg"
+VIDEO_BACKUP_INFO="$CACHE_FOLDER/video_wallpaper.source"
+SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+FRAME_HELPER="$SCRIPT_DIR/dotfiles-video-frame"
 SETTINGS_BLUR="$HOME/.config/dotfiles/settings/blur.sh"
 SETTINGS_WALLPAPER_FOLDER="$HOME/.config/dotfiles/settings/wallpaper-folder"
 SETTINGS_WALLPAPER_EFFECT="$HOME/.config/dotfiles/settings/wallpaper-effect"
@@ -193,48 +200,89 @@ run_matugen() {
     info "Matugen actualizado"
 }
 
-# Extrae un fotograma representativo del vídeo a la caché para poder generar
-# la paleta con matugen. No modifica el archivo original. Reutiliza el
-# fotograma ya extraído mientras el vídeo no cambie.
-extract_video_frame() {
-    local cachedir="$CACHE_FOLDER/video_palette"
-    mkdir -p "$cachedir" || {
-        error "No se pudo crear la caché de fotogramas -> $cachedir"
+# Firma del vídeo actual. La captura solo se reutiliza si la ruta, el tamaño y
+# la fecha de modificación coinciden; así cambiar de vídeo nunca deja visible
+# el fotograma del anterior.
+video_backup_signature() {
+    printf '%s|%s' "$IMAGE_PATH" "$(stat -c '%s|%Y' "$IMAGE_PATH" 2>/dev/null || true)"
+}
+
+# Captura un fotograma del vídeo y lo guarda como respaldo estático persistente.
+# Ese mismo fotograma sirve de fuente para matugen (no decodifica vídeo).
+# Si la captura falla, se elimina el respaldo anterior para no mostrar una
+# imagen que ya no corresponde al fondo actual.
+prepare_video_backup() {
+    mkdir -p "$CACHE_FOLDER" || {
+        error "No se pudo crear la caché de fotogramas -> $CACHE_FOLDER"
         return 1
     }
 
-    command -v ffmpeg >/dev/null 2>&1 || {
-        error "ffmpeg no está instalado; no se puede extraer la paleta del vídeo."
-        return 1
-    }
+    local signature
+    signature="$(video_backup_signature)"
 
-    local stamp key out
-    stamp="$(stat -c '%s|%Y' "$IMAGE_PATH" 2>/dev/null)"
-    key="$(printf '%s|%s' "$IMAGE_PATH" "$stamp" | md5sum | awk '{print $1}')"
-    out="$cachedir/$key.jpg"
-
-    if [ -s "$out" ]; then
-        PALETTE_SOURCE="$out"
-        info "Fotograma de paleta recuperado de la caché"
+    if [ -s "$VIDEO_BACKUP" ] \
+        && [ "$(cat "$VIDEO_BACKUP_INFO" 2>/dev/null)" = "$signature" ]; then
+        PALETTE_SOURCE="$VIDEO_BACKUP"
+        info "Fotograma de respaldo recuperado de la caché"
         return 0
     fi
 
-    # 1 s suele evitar fundidos iniciales; si el vídeo es más corto, se usa el
-    # primer fotograma.
-    local seek
-    for seek in 1 0; do
-        if ffmpeg -hide_banner -loglevel error -y -ss "$seek" -i "$IMAGE_PATH" \
-                -frames:v 1 -vf "scale=960:-2" -q:v 2 "$out" 2>/dev/null \
-                && [ -s "$out" ]; then
-            PALETTE_SOURCE="$out"
-            info "Fotograma extraído para la paleta (${seek}s)"
-            return 0
-        fi
-    done
+    if [ ! -f "$FRAME_HELPER" ]; then
+        error "No se encontró el capturador de fotogramas -> $FRAME_HELPER"
+        rm -f "$VIDEO_BACKUP" "$VIDEO_BACKUP_INFO"
+        return 1
+    fi
 
-    rm -f "$out"
-    error "No se pudo extraer un fotograma de -> $IMAGE_PATH"
-    return 1
+    # Nunca se deja una captura antigua si la nueva falla.
+    rm -f "$VIDEO_BACKUP" "$VIDEO_BACKUP_INFO"
+
+    if ! DOTFILES_FFMPEG="${DOTFILES_FFMPEG:-ffmpeg}" \
+            bash "$FRAME_HELPER" "$IMAGE_PATH" "$VIDEO_BACKUP" 1920; then
+        error "No se pudo capturar un fotograma de -> $IMAGE_PATH"
+        return 1
+    fi
+
+    printf '%s\n' "$signature" > "$VIDEO_BACKUP_INFO.tmp.$$" \
+        && mv -f -- "$VIDEO_BACKUP_INFO.tmp.$$" "$VIDEO_BACKUP_INFO" \
+        || rm -f "$VIDEO_BACKUP_INFO.tmp.$$"
+
+    PALETTE_SOURCE="$VIDEO_BACKUP"
+    info "Fotograma de respaldo guardado en $VIDEO_BACKUP"
+    return 0
+}
+
+# Muestra el fotograma con awww antes de que Quickshell pinte el vídeo. En el
+# arranque lo hace dotfiles-autostart (antes de iniciar Quickshell); aquí se
+# aplica al cambiar de vídeo y se respeta --skip-wallpaper.
+apply_video_backup() {
+    if [ "$SKIP_WALLPAPER" = true ]; then
+        info "Aplicación del respaldo omitida"
+        return 0
+    fi
+    [ -s "$VIDEO_BACKUP" ] || return 0
+
+    command -v awww >/dev/null 2>&1 || {
+        warn "awww no está disponible; no se puede mostrar el respaldo estático"
+        return 1
+    }
+
+    local awww_crop_gravity_args="" AWWW_MINOR AWWW_PATCH
+    read -r AWWW_MINOR AWWW_PATCH <<< "$(awww --version 2>/dev/null | awk -F. '{print $2 " " $3}')"
+    (( ${AWWW_MINOR:-0} > 12 || ${AWWW_MINOR:-0} == 12 && ${AWWW_PATCH:-0} > 0 )) \
+        && awww_crop_gravity_args="--resize crop --crop-gravity $AWWW_CROP_GRAVITY"
+
+    local max=10 count=0
+    until awww img "$VIDEO_BACKUP" ${MONITOR_OUTPUT:+-o $MONITOR_OUTPUT} \
+            $awww_crop_gravity_args --transition-type none 2>/dev/null; do
+        (( count++ ))
+        if (( count >= max )); then
+            warn "No se pudo mostrar el respaldo estático con awww"
+            return 1
+        fi
+        sleep 0.1
+    done
+    info "Respaldo estático del vídeo aplicado con awww"
+    return 0
 }
 
 reload_waybar() {
@@ -453,13 +501,18 @@ if [ "$IS_VIDEO" = true ]; then
     # La reproducción del vídeo la hace Quickshell (capa Background); aquí se
     # pide restaurarlo y se prepara la paleta. awww y los efectos de imagen no
     # aplican.
-    info "Fondo animado detectado; awww se omite y Quickshell reproduce el vídeo"
+    info "Fondo animado detectado; Quickshell reproduce el vídeo"
     restore_video_in_quickshell || true
-    if ! extract_video_frame; then
-        warn "No se pudo obtener color del vídeo; se conserva el tema actual"
+    if ! prepare_video_backup; then
+        warn "No se pudo obtener el fotograma del vídeo; se conserva el tema actual"
         SKIP_THEMING=true
     fi
+    # El fotograma queda detrás del vídeo: en el arranque lo aplica
+    # dotfiles-autostart antes de iniciar Quickshell.
+    apply_video_backup || true
 else
+    # Al volver a una imagen, el respaldo del vídeo anterior ya no es válido.
+    rm -f "$VIDEO_BACKUP" "$VIDEO_BACKUP_INFO"
     apply_effect
     wait_for_awww
     set_wallpaper

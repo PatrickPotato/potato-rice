@@ -44,6 +44,12 @@ if [ -z "$QS_ICON_THEME" ]; then
 fi
 info "Quickshell icon theme: ${QS_ICON_THEME:-<unset>}"
 
+# Si el fondo guardado es un vídeo, muestra primero su fotograma estático con
+# awww. Así Quickshell arranca sobre el mismo frame que luego anima y no se ve
+# el fondo estático anterior mientras se crea la superficie de vídeo.
+info "Mostrando el fotograma del fondo animado, si corresponde"
+~/.config/dotfiles/scripts/dotfiles-video-backup apply || true
+
 # Kill any existing qs instances
 killall qs 2>/dev/null || true
 

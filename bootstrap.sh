@@ -126,7 +126,7 @@ if ((WITH_PACKAGES)); then
     pipewire pipewire-pulse wireplumber pavucontrol
     grim slurp swappy jq bc
     noto-fonts noto-fonts-emoji ttf-firacode-nerd ttf-jetbrains-mono-nerd otf-font-awesome
-    kitty nautilus btop gnome-text-editor gvfs
+    kitty nautilus btop gnome-text-editor gvfs fastfetch
     matugen nwg-displays awww swaync librewolf
   )
   available=()
@@ -173,6 +173,7 @@ components=(
   quickshell-overview
   hyprland-config
   shell-history
+  fastfetch-config
   librewolf-gtk-theme
 )
 

@@ -88,23 +88,7 @@ Rectangle {
                 Image {
                     anchors.centerIn: parent
                     visible: !(trayItem.isObs && tray.obsRecording)
-                    // Ascendara registers a generic Chromium StatusNotifierItem
-                    // (id "chrome_status_icon_1", empty title) and only identifies
-                    // itself in the tooltip title. Match every field the SNI can
-                    // expose so the monochrome Steam panel icon is used for it.
-                    source: {
-                        const item = trayItem.modelData
-                        const id = String(item.id || "").toLowerCase()
-                        const title = String(item.title || "").toLowerCase()
-                        const tooltip = String(item.tooltipTitle || "").toLowerCase()
-                        const description = String(item.tooltipDescription || "").toLowerCase()
-
-                        if (id.includes("ascendara") || title.includes("ascendara") ||
-                            tooltip.includes("ascendara") || description.includes("ascendara"))
-                            return Quickshell.iconPath("steam_tray_mono", "applications-games")
-
-                        return item.icon
-                    }
+                    source: trayItem.modelData.icon
                     width: 18
                     height: 18
                     sourceSize.width: 18
