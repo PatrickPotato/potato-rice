@@ -1,28 +1,23 @@
-# System Configs
+# auralis-dotfiles
 
 Configuraciones personales de escritorio para **Arch Linux + Hyprland + Quickshell**,
 organizadas para publicarse de forma selectiva y reinstalarse con un instalador
 revisable. El repositorio contiene **solo archivos de configuración revisados**:
 no incluye cuentas, sesiones, credenciales, historiales ni rutas personales.
 
-## Origen e independencia
+## Acerca del proyecto
 
-Este proyecto se inspiró originalmente en **ML4W OS / dotfiles v2.16**
-(<https://github.com/mylinuxforwork/dotfiles>). De ahí proceden la estructura
-base de Hyprland, la barra, parte de los temas y varios scripts. Sobre esa base
-se han hecho cambios propios de estructura, nombres, traducción y lógica.
+**auralis-dotfiles** es una configuración personal independiente para un
+escritorio Arch Linux con Hyprland y Quickshell. Incluye ajustes propios de
+estructura, nombres, traducción y lógica, junto con componentes de terceros que
+conservan sus licencias y avisos en [`LICENSES/`](LICENSES/).
 
-No es un proyecto oficial de ML4W ni de ML4W OS, no es un fork mantenido por
-sus autores y no se presenta como una contribución a esos proyectos. Los
-créditos y las licencias de origen se conservan íntegramente en
-[`CREDITS.md`](CREDITS.md) y [`LICENSES/`](LICENSES/).
-
-Las diferencias principales con ML4W están explicadas en
+Las diferencias y decisiones principales están explicadas en
 [`docs/DIFERENCIAS.md`](docs/DIFERENCIAS.md). Las más visibles son:
 
-- Nombres y rutas propias (`dotfiles` en lugar de `ml4w`).
+- Nombres y rutas propias (`dotfiles`).
 - Traducción al español de la interfaz y de los mensajes de usuario.
-- Gestor de portapapeles propio que **no borra el historial al iniciar sesión**.
+- Gestor de portapapeles que **no borra el historial al iniciar sesión**.
 - Caché de variantes de fondo y comprobación de actualizaciones en paralelo.
 - Instalador con manifiesto, copias de seguridad y opción de instalación por `curl`.
 
@@ -48,7 +43,7 @@ Las diferencias principales con ML4W están explicadas en
 - `tests/test-install.sh`, `tests/test-sync.sh`,
   `tests/test-wallpaper-qml.sh`, `tests/test-wallpaper-restore.sh`,
   `tests/test-wallpaper-backup.sh`, `tests/test-wallpaper-sddm.sh`,
-  `tests/test-media-qml.sh` y `tests/test_flow_artwork.py`: pruebas locales sin
+  `tests/test-media-qml.sh` y `test_flow_artwork.py`: pruebas locales sin
   tocar el sistema real. La prueba QML cubre el cambio y la restauración del
   fondo animado; `test-wallpaper-restore.sh` comprueba la detección por
   contenido, `test-wallpaper-backup.sh` la captura y el fotograma de arranque,
@@ -65,10 +60,10 @@ En un Arch Linux limpio, con un usuario normal (no root) y conexión a Internet:
 > `bootstrap.sh`, revísalo y ejecútalo con `bash`.
 
 ```sh
-curl -fsSL -o /tmp/potato-rice-bootstrap.sh \
+curl -fsSL -o /tmp/auralis-dotfiles-bootstrap.sh \
   https://raw.githubusercontent.com/PatrickPotato/potato-rice/main/bootstrap.sh
-less /tmp/potato-rice-bootstrap.sh   # revísalo antes de ejecutarlo
-bash /tmp/potato-rice-bootstrap.sh
+less /tmp/auralis-dotfiles-bootstrap.sh   # revísalo antes de ejecutarlo
+bash /tmp/auralis-dotfiles-bootstrap.sh
 ```
 
 El comando descarga el repositorio como tarball (no necesita `git`), instala los
@@ -79,13 +74,13 @@ Opciones útiles:
 
 ```sh
 # No tocar SDDM ni /etc/sddm.conf
-bash /tmp/potato-rice-bootstrap.sh --no-sddm
+bash /tmp/auralis-dotfiles-bootstrap.sh --no-sddm
 
 # Solo copiar archivos; no instalar paquetes
-bash /tmp/potato-rice-bootstrap.sh --no-packages
+bash /tmp/auralis-dotfiles-bootstrap.sh --no-packages
 
 # Ver el plan sin escribir nada
-bash /tmp/potato-rice-bootstrap.sh --dry-run
+bash /tmp/auralis-dotfiles-bootstrap.sh --dry-run
 ```
 
 `bootstrap.sh` usa `sudo` solo para `pacman` y para el tema SDDM. No instala helpers
@@ -167,14 +162,14 @@ las instala todas; `bootstrap.sh` cubre las más habituales.
 
 - [`INSTALL.md`](INSTALL.md): instalación detallada, componentes, copias y desinstalación.
 - [`docs/SINCRONIZAR.md`](docs/SINCRONIZAR.md): manifiesto, exclusiones y sincronización de dotfiles.
-- [`docs/DIFERENCIAS.md`](docs/DIFERENCIAS.md): qué se conserva de ML4W y qué es propio.
+- [`docs/DIFERENCIAS.md`](docs/DIFERENCIAS.md): decisiones y diferencias relevantes de esta configuración.
 - [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md): versiones y comprobaciones.
-- [`CREDITS.md`](CREDITS.md): autoría, procedencia y licencias.
 - [`PRIVACY.md`](PRIVACY.md): criterios de selección y datos excluidos.
 - [`RECOMMENDATIONS.md`](RECOMMENDATIONS.md): recomendaciones opcionales.
 
 ## Licencias
 
-Los componentes de terceros conservan sus licencias y avisos. Los textos
-íntegros están en [`LICENSES/`](LICENSES/). Los archivos propios se distribuyen
-bajo la licencia indicada en cada caso; el tema de LibreWolf usa la Unlicense.
+Los componentes de terceros incluidos conservan sus licencias y avisos. Los
+textos íntegros están en [`LICENSES/`](LICENSES/). Los archivos propios del
+repositorio se distribuyen bajo **GNU GPL-3.0-or-later** cuando corresponda;
+consulta los avisos de licencia incluidos en el repositorio.

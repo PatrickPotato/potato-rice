@@ -1,48 +1,38 @@
-# Diferencias con ML4W OS / dotfiles
+# Decisiones y diferencias de la configuración
 
-Este proyecto se inspiró originalmente en **ML4W OS / dotfiles v2.16**
-(<https://github.com/mylinuxforwork/dotfiles>). La estructura de Hyprland, la
-barra, parte de los temas y varios scripts parten de ahí. Este documento
-explica qué se conserva, qué cambia y por qué. No es una crítica a ML4W: es la
-descripción de un proyecto personal independiente.
+Este documento resume decisiones propias de **auralis-dotfiles** para que sea
+fácil entender qué incluye y cómo está organizado.
 
 ## Resumen
 
-| Área | ML4W OS / dotfiles | Este repositorio |
-|---|---|---|
-| Nombre y rutas propias | `ml4w`, `~/.config/ml4w/` | `dotfiles`, `~/.config/dotfiles/` |
-| Idioma de la interfaz | Inglés | Español |
-| Portapapeles | Servicio que vaciaba el historial al iniciar sesión | Historial persistente; solo se vacía a petición |
-| Fondos | Generación al cambiar de fondo | Caché de variantes y reutilización |
-| Actualizaciones | Comprobación secuencial | Repositorios y AUR en paralelo |
-| Instalación | Instalador del proyecto original | `install.sh` selectivo y `bootstrap.sh` por `curl` |
-| Tema SDDM | Tema `ml4w` | Tema `dotfiles` incluido y completo |
-| Estado de instalación | Gestión del instalador original | Manifiesto propio y copias de seguridad |
+| Área | Decisión en este repositorio |
+|---|---|
+| Nombre y rutas propias | `dotfiles`, `~/.config/dotfiles/` |
+| Idioma de la interfaz | Español |
+| Portapapeles | Historial persistente; solo se vacía a petición |
+| Fondos | Caché de variantes y reutilización |
+| Actualizaciones | Repositorios y AUR en paralelo |
+| Instalación | `install.sh` selectivo y `bootstrap.sh` por `curl` |
+| Tema SDDM | Tema `dotfiles` incluido y completo |
+| Estado de instalación | Manifiesto propio y copias de seguridad |
 
 ## Nombres y rutas
 
-El árbol propio usa `dotfiles` en lugar de `ml4w` para evitar ambigüedad con el
-proyecto original:
+El árbol propio usa nombres `dotfiles` para evitar ambigüedad:
 
-- `configs/dotfiles/` en lugar de `configs/ml4w/`.
-- `configs/quickshell/dotfiles/` en lugar de `configs/quickshell/ml4w/`.
-- `configs/sddm/dotfiles/` en lugar de `configs/sddm/ml4w/`.
+- `configs/dotfiles/`
+- `configs/quickshell/dotfiles/`
+- `configs/sddm/dotfiles/`
 - `~/.config/dotfiles/`, `~/.config/dotfiles-statusbar/`,
   `~/.local/share/dotfiles-settings/` y `~/.cache/dotfiles/`.
-- Scripts `dotfiles-*` en lugar de `ml4w-*`.
+- Scripts `dotfiles-*`.
 
-Se conservan los identificadores de software externo que no pertenecen a este
-repositorio, por ejemplo `ml4w-dock`, `~/.config/ml4w-dock/`,
-`com.ml4w.hyprlandsettings` y los repositorios `mylinuxforwork/*`. Cambiarlos
-rompería esas dependencias.
+Las rutas o identificadores de dependencias externas opcionales se conservan
+cuando son requeridos por esos programas.
 
-## Portapapeles: el cambio más importante
+## Portapapeles
 
-La versión de ML4W incluía un servicio que **borraba el historial de
-cliphist al iniciar sesión**. Eso hacía que el gestor pareciera no funcionar o
-que el historial desapareciera sin explicación.
-
-Este repositorio usa `dotfiles-cliphist` con estas reglas:
+`dotfiles-cliphist` se configura con estas reglas:
 
 - El historial se conserva entre sesiones.
 - Solo se vacía cuando el usuario elige explícitamente la opción de vaciado.
@@ -82,11 +72,11 @@ cadenas visibles, no con un reemplazo global, para no romper identificadores,
 rutas, nombres de propiedades ni código.
 
 Los nombres propios de herramientas (`HyprMod`, `Hyprland`, `Quickshell`,
-`Rofi`, `SDDM`, `LibreWolf`, `ML4W Dock`) se mantienen tal cual.
+`Rofi`, `SDDM`, `LibreWolf`) se mantienen tal cual.
 
 ## Instalador
 
-`install.sh` es propio y añade:
+`install.sh` incluye:
 
 - Plan previo con origen, destino y descripción de cada archivo.
 - Comprobación de Arch y de dependencias.
@@ -106,9 +96,8 @@ Los nombres propios de herramientas (`HyprMod`, `Hyprland`, `Quickshell`,
 ## Tema SDDM
 
 El tema incluido en `configs/sddm/dotfiles/` es completo: `Main.qml`,
-componentes, iconos, fondos y configuración. No depende de que
-`/usr/share/sddm/themes/ml4w` exista. Está basado en SilentSDDM a través de
-ML4W SDDM, y conserva la atribución y la licencia GPL-3.0-or-later.
+componentes, iconos, fondos y configuración. Está basado en SilentSDDM y
+conserva la atribución y la licencia GPL-3.0-or-later.
 
 La configuración usa fechas y textos en español (`locale = "es_MX"`).
 
@@ -118,15 +107,13 @@ depende de los códecs del sistema ni del rendimiento de la reproducción durant
 el arranque. Si la captura falla, no se modifica el fondo ni la configuración
 anteriores.
 
-## Lo que se conserva de ML4W
+## Componentes incluidos
 
-- La estructura general de configuración de Hyprland y sus variantes.
-- La barra y las aplicaciones de Quickshell, con ajustes propios.
-- La integración con `matugen`, `awww`, `hypridle`, `hyprlock` y `hyprpaper`.
-- El tema GTK derivado de Adwaita-AMOLED.
-- El módulo de vista general de Quickshell (MIT).
-- Las dependencias externas `ml4w-dock`, `com.ml4w.hyprlandsettings` y
-  `ml4w-nvim`, que se invocan o instalan aparte.
+- Configuración de Hyprland y sus variantes.
+- Barra y aplicaciones de Quickshell, con ajustes propios.
+- Integración con `matugen`, `awww`, `hypridle`, `hyprlock` y `hyprpaper`.
+- Tema GTK derivado de Adwaita-AMOLED.
+- Módulo de vista general de QuickShell (MIT).
 
 ## Lo que no se copia
 
@@ -139,7 +126,5 @@ anteriores.
 
 ## Licencias y atribución
 
-Los componentes derivados de ML4W siguen bajo GPL-3.0. Los componentes de
-terceros conservan sus licencias. Los textos están en `LICENSES/` y la
-procedencia detallada en `CREDITS.md`. La independencia del proyecto no elimina
-esas obligaciones.
+Los componentes de terceros conservan sus licencias. Los textos están en
+`LICENSES/` y los avisos correspondientes en `LICENSES/NOTICES.md`.

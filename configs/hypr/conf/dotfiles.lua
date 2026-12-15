@@ -27,11 +27,9 @@ hl.window_rule({
 })
 
 -- Dock settings (external Quickshell dock)
--- "ML4W Dock Settings" is the window title chosen by the external ML4W Dock
--- (https://github.com/mylinuxforwork/ml4w-dock); see CREDITS.md.
 hl.window_rule({
     name = "dotfiles-dock-settings",
-    match = {title = "ML4W Dock Settings"},
+    match = {title = "Ajustes del Dock"},
     float = true,
     center = true,
     pin = true,

@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-echo ":: El script instalará la aplicación de ajustes de Hyprland."
-echo ":: Nota: la aplicación requiere Flatpak."
-if gum confirm "¿Quieres continuar?"; then
-    # External Hyprland Settings app (GPL-3.0), published by ML4W:
-    # https://github.com/mylinuxforwork/hyprland-settings — see CREDITS.md.
-    hyprland_app="com.ml4w.hyprlandsettings"
-    hyprland_app_repo="hyprland-settings"
-    echo ":: Instalando $hyprland_app"
-    bash -c "$(curl -s https://raw.githubusercontent.com/mylinuxforwork/$hyprland_app_repo/master/setup.sh)"
-fi
+echo ":: Este instalador externo de ajustes de Hyprland no está configurado en auralis-dotfiles."
+echo ":: Si necesitas una app de ajustes, instálala manualmente desde su fuente de confianza."
+exit 0

@@ -103,17 +103,7 @@ else
     info "Overview desactivado (overview-disabled)."
 fi
 
-# Start Dock (opcional para ahorrar RAM)
-# Para desactivar: touch $HOME/.config/dotfiles/settings/dock-disabled
-# External ML4W Dock dependency (https://github.com/mylinuxforwork/ml4w-dock).
-# The upstream name and command are kept intentionally; see CREDITS.md.
-if [ ! -f "$HOME/.config/dotfiles/settings/dock-disabled" ]; then
-    info "Iniciando el dock"
-    ml4w-dock start &
-    info "Dock iniciado"
-else
-    info "Dock desactivado (dock-disabled)."
-fi"
+# Dock: integrado en Quickshell (DockApp). No requiere proceso separado.
 
 # Start Welcome App
 info "Iniciando la aplicación de bienvenida"

@@ -11,6 +11,11 @@ import qs.CustomTheme
 PanelWindow {
     id: root
 
+    // --- apariencia ---
+    property int iconSize: 40
+    property int itemSize: Math.round(iconSize * 1.5)
+    property int pillHeight: Math.round(iconSize * 1.8)
+
     // --- config ---
     property string configPath: Quickshell.env("HOME") + "/.config/dotfiles-dock/config.json"
     property bool dockEnabled: true
@@ -50,7 +55,7 @@ PanelWindow {
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.max(260, pill.width + 120)
-        height: 6
+        height: 8
         HoverHandler { id: hotHover }
     }
 
@@ -192,7 +197,7 @@ PanelWindow {
         visible: root.dockEnabled
 
         implicitWidth: row.implicitWidth + 32
-        implicitHeight: 50
+        implicitHeight: root.pillHeight
         width: implicitWidth
         height: implicitHeight
         opacity: revealed ? 1.0 : 0.0
@@ -250,8 +255,8 @@ PanelWindow {
                     }
                     property bool dragging: dragState.active && dragState.key === entry.key
 
-                    implicitWidth: 42
-                    implicitHeight: 42
+                    implicitWidth: root.itemSize
+                    implicitHeight: root.itemSize
                     z: dragging ? 100 : 1
 
                     Rectangle {
@@ -267,8 +272,8 @@ PanelWindow {
                         anchors.centerIn: parent
                         anchors.verticalCenterOffset: dragging ? -5 : -1
                         source: entry.iconSource
-                        width: 28; height: 28
-                        sourceSize.width: 64; sourceSize.height: 64
+                        width: root.iconSize; height: root.iconSize
+                        sourceSize.width: root.iconSize * 2; sourceSize.height: root.iconSize * 2
                         fillMode: Image.PreserveAspectFit
                         opacity: entry.windows.length > 0 ? 1.0 : 0.55
                         scale: (hovered || dragging) ? 1.10 : 1.0
@@ -312,7 +317,7 @@ PanelWindow {
                             dragState.active = true
                             dragState.key = entry.key
                             const globalX = item.mapToItem(row, ev.x, 0).x
-                            const slot = Math.floor(globalX / 46)
+                            const slot = Math.floor(globalX / (item.implicitWidth + row.spacing))
                             const clamped = Math.max(0, Math.min(root.pinnedApps.length - 1, slot))
                             const cur = root.pinnedIndexForKey(entry.key)
                             if (cur >= 0 && clamped !== cur) root.movePinned(entry.key, clamped)

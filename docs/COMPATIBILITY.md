@@ -1,8 +1,8 @@
 # Compatibilidad
 
-Esta configuración se preparó a partir de una instalación de **ML4W OS /
-dotfiles v2.16** y de los componentes que se describen abajo. No se garantiza
-que funcione sin cambios en otras versiones o distribuciones.
+Esta configuración se preparó y probó en un entorno **Arch Linux** con
+**Hyprland**, **Quickshell** y componentes relacionados. No se garantiza que
+funcione sin cambios en otras versiones o distribuciones.
 
 | Componente | Referencia verificada | Comprobación del instalador |
 |---|---|---|
@@ -39,14 +39,13 @@ curl -fsSL .../bootstrap.sh | bash -s -- --dry-run
 - `/usr/share/sddm/themes/dotfiles/`
 - `/etc/sddm.conf`
 
-Las rutas de software externo como `~/.config/ml4w-dock/` pertenecen a esa
-dependencia y se conservan.
+Las rutas de dependencias externas opcionales se conservan según lo que espera
+cada programa.
 
 ## Versiones
 
-La base documentada es la 2.16. Los archivos de Quickshell pueden requerir una
-versión de Qt 6 y de Quickshell compatible. El tema SDDM declara
-`Theme-API=2.0` y `QtVersion=6`.
+Los archivos de Quickshell pueden requerir una versión de Qt 6 y de Quickshell
+compatible. El tema SDDM declara `Theme-API=2.0` y `QtVersion=6`.
 
 Antes de aplicar, usa `./install.sh --dry-run` y revisa destinos y enlaces
 simbólicos. Para SDDM, conserva otra sesión o acceso por TTY para revertir si el

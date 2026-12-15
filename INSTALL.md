@@ -96,8 +96,8 @@ todos.
 - Tema SDDM: `/usr/share/sddm/themes/dotfiles/`.
 - Configuración SDDM: `/etc/sddm.conf`.
 
-Las rutas de software externo como `~/.config/ml4w-dock/` se conservan porque
-pertenecen a esa dependencia, no a este proyecto.
+Las rutas de dependencias externas opcionales se conservan según lo que espera
+cada programa; este repositorio no las renombra.
 
 ## Requisitos en un Arch Linux limpio
 
@@ -150,8 +150,7 @@ Los archivos de SDDM están fuera de `$HOME`:
 
 Sin `--allow-system`, esos archivos se omiten y se imprimen los comandos
 manuales equivalentes. Con `--allow-system`, el script pide confirmación por
-archivo y usa `sudo` si no se ejecuta como root. El tema incluido es completo:
-no depende de un tema `ml4w` instalado previamente.
+archivo y usa `sudo` si no se ejecuta como root. El tema incluido es completo y no depende de otros temas instalados previamente.
 
 Para activar SDDM después de instalar:
 
@@ -244,8 +243,8 @@ simulado y un destino temporal. No escriben en `$HOME`, `/etc` ni
 
 - El script está probado con Bash 5 y utilidades GNU de Arch; no se garantiza en
   otras distribuciones ni en shells distintos.
-- La configuración se preparó a partir de ML4W OS / dotfiles 2.16. Otras
-  versiones de QuickShell, Hyprland, SDDM o el tema GTK pueden requerir ajustes.
+- La configuración se probó con las versiones disponibles al momento de prepararla.
+  Otras versiones de QuickShell, Hyprland, SDDM o el tema GTK pueden requerir ajustes.
 - El instalador copia archivos; no reinicia servicios ni recarga Hyprland o
   SDDM. Esas acciones quedan bajo tu control.
 - `bootstrap.sh` está pensado para una instalación limpia. En un sistema con

@@ -392,36 +392,14 @@ PanelWindow {
         }
     }
 
-    // Mantener abierto solo mientras el puntero esté sobre la barra/panel
-    // o sobre el borde superior (activación). Al alejarse un poco, cerrar.
-    Timer {
-        id: edgeLeaveClose
-        interval: 180
-        repeat: false
-        onTriggered: {
-            if (!barHover.hovered && !root.activationHeld) {
-                root.pointerHeld = false
-                if (root.calendarOpen) root.calendarOpen = false
-                // si se abrió por borde pero nunca entró al panel, colapsar
-                if (!barHover.hovered && !root.activationHeld) root.barExpanded = false
-            }
-        }
-    }
-
+    // Mantener abierto mientras el puntero esté sobre la barra/panel
+    // o sobre el borde superior de activación. Solo cerrar cuando salga
+    // fuera del área (no por mover el mouse dentro).
     onActivationHeldChanged: {
         if (activationHeld) {
             hideDelay.stop()
-            edgeLeaveClose.stop()
-        } else {
-            edgeLeaveClose.restart()
-        }
-    }
-
-    Connections {
-        target: barHover
-        function onHoveredChanged() {
-            if (barHover.hovered) edgeLeaveClose.stop()
-            else edgeLeaveClose.restart()
+        } else if (!barHover.hovered) {
+            hideDelay.restart()
         }
     }
 

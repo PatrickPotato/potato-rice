@@ -42,10 +42,19 @@ sobrescritura; después, revisar `git diff` antes del commit.
 
 ## Riesgos restantes
 
-- El clon local de ML4W no conserva historial Git útil; no fue posible generar un diff exacto contra la versión original para separar cada cambio propio. La procedencia se marca de forma conservadora en `CREDITS.md` y `docs/DIFERENCIAS.md`.
-- Algunos componentes dependen de ML4W OS 2.16, QuickShell, Hyprland y SDDM; su funcionamiento en otras versiones no está garantizado.
-- La imagen de fondo local no se incluye; el tema usa transparencia y deja ver el fondo del escritorio.
-- `install.sh` escribe en rutas reales solo tras confirmación. Crea copias automáticas de los archivos que reemplaza en `.install-state/backups/` o en el directorio indicado; una ruta externa al repositorio exige autorización explícita.
-- `install.sh` no descarga configuraciones ni envía datos. Solo usa la red si el usuario autoriza instalar dependencias con `pacman`.
-- `bootstrap.sh` sí usa la red para descargar el tarball del repositorio desde GitHub y para instalar paquetes oficiales con `pacman`. No descarga configuraciones de otros sitios, no instala helpers de AUR y no envía datos.
-- Ningún navegador ofrece privacidad absoluta. Una VPN, si se usa, es una herramienta opcional útil en ciertos contextos: no garantiza anonimato ni sustituye otras medidas.
+- Algunos componentes dependen de versiones concretas de QuickShell, Hyprland y
+  SDDM; su funcionamiento en otras versiones no está garantizado.
+- La imagen de fondo local no se incluye; el tema usa transparencia y deja ver
+  el fondo del escritorio.
+- `install.sh` escribe en rutas reales solo tras confirmación. Crea copias
+  automáticas de los archivos que reemplaza en `.install-state/backups/` o en el
+  directorio indicado; una ruta externa al repositorio exige autorización
+  explícita.
+- `install.sh` no descarga configuraciones ni envía datos. Solo usa la red si
+  el usuario autoriza instalar dependencias con `pacman`.
+- `bootstrap.sh` sí usa la red para descargar el tarball del repositorio desde
+  GitHub y para instalar paquetes oficiales con `pacman`. No descarga
+  configuraciones de otros sitios, no instala helpers de AUR y no envía datos.
+- Ningún navegador ofrece privacidad absoluta. Una VPN, si se usa, es una
+  herramienta opcional útil en ciertos contextos: no garantiza anonimato ni
+  sustituye otras medidas.

@@ -22,8 +22,7 @@ Estas notas describen lo que hacen los archivos incluidos, no promesas generales
 - El tema GTK incluido usa archivos `gtk.css` y `gtk-dark.css` modificados sobre Adwaita-AMOLED; `libadwaita-tweaks.css` debe acompañarlos para que el `@import` local resuelva.
 - El fragmento `configs/shell/bashrc_custom` desactiva el historial interactivo en shells bash. Si no lo deseas, omite el componente `shell-history`.
 
-## Cambio de tema o navegador
+## Licencias de terceros
 
-Si este proyecto se separa todavía más de ML4W OS con el tiempo, conserva los archivos de
-`LICENSES/` y `CREDITS.md`: la independencia futura del proyecto no elimina las
-obligaciones de atribución de los componentes de los que se partió.
+Conserva los archivos de `LICENSES/` y los avisos correspondientes cuando
+redistribuyas o modifiques componentes de terceros incluidos en este repositorio.

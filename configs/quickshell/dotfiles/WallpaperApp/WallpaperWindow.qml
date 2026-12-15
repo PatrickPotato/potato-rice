@@ -91,8 +91,8 @@ PanelWindow {
 
     Timer {
         id: leaveCloseTimer
-        // Cerrar al alejar el mouse un poco.
-        interval: 180
+        // Cerrar solo cuando el puntero sale del área del panel/borde.
+        interval: 120
         repeat: false
         onTriggered: {
             if (root.isOpen && !leaveHover.hovered && !root.activationHeld)
@@ -109,7 +109,7 @@ PanelWindow {
 
     onActivationHeldChanged: {
         if (activationHeld) leaveCloseTimer.stop()
-        else if (root.isOpen) leaveCloseTimer.restart()
+        else if (root.isOpen && !leaveHover.hovered) leaveCloseTimer.restart()
     }
 
     // --- IPC HANDLER ---
