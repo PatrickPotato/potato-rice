@@ -1,0 +1,332 @@
+#!/usr/bin/env python3
+"""Resuelve una portada de álbum cuadrada para una pista de Flow.
+
+Flow expone en MPRIS la miniatura del vídeo de YouTube. Este helper busca una
+coincidencia fiable usando título, artista y álbum en iTunes Search (sin clave
+de API), prefiere la portada del álbum y la devuelve en tamaño cuadrado. Si no
+hay una coincidencia aceptable, no imprime nada y la interfaz conserva la
+miniatura original.
+
+La caché guarda solo un hash de los metadatos y la URL resultante, nunca datos
+personales. Las consultas se serializan y se espacian para respetar el límite
+del servicio.
+"""
+
+from __future__ import annotations
+
+import argparse
+import fcntl
+import hashlib
+import html
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Iterable
+
+ITUNES_SEARCH_URL = "https://itunes.apple.com/search"
+USER_AGENT = "dotfiles-flow-artwork/1.0"
+CACHE_VERSION = 1
+POSITIVE_TTL = 30 * 24 * 60 * 60
+MISS_TTL = 6 * 60 * 60
+ERROR_TTL = 15 * 60
+MIN_REQUEST_INTERVAL = 1.2
+DEFAULT_TIMEOUT = 6.0
+
+CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+NOISE_RE = re.compile(
+    r"[\(\[]\s*(?:official|music\s+video|lyric(?:s|\s+video)?|audio|video|mv|"
+    r"m/v|visualizer|performance|live|cover|remix)\b[^\)\]]*[\)\]]",
+    re.IGNORECASE,
+)
+ARTWORK_SIZE_RE = re.compile(r"/\d+x\d+bb\.(jpg|jpeg|png|webp)(?:\?.*)?$",
+                             re.IGNORECASE)
+
+
+def cache_dir() -> Path:
+    override = os.environ.get("DOTFILES_FLOW_ARTWORK_CACHE")
+    if override:
+        return Path(override).expanduser()
+    base = os.environ.get("XDG_CACHE_HOME")
+    root = Path(base).expanduser() if base else Path.home() / ".cache"
+    return root / "dotfiles" / "flow-artwork"
+
+
+def cache_path(key: str) -> Path:
+    digest = hashlib.sha256(key.encode("utf-8")).hexdigest()
+    return cache_dir() / (digest + ".json")
+
+
+def clean_title(title: str) -> str:
+    text = html.unescape(str(title or ""))
+    text = NOISE_RE.sub(" ", text)
+    text = re.sub(r"[\[\]【】（）]", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def normalize(text: str) -> str:
+    text = html.unescape(str(text or ""))
+    text = unicodedata.normalize("NFKC", text).casefold()
+    return " ".join(re.findall(r"\w+", text, flags=re.UNICODE))
+
+
+def _token_score(query: str, candidate: str) -> float:
+    if not query or not candidate:
+        return 0.0
+    if query == candidate:
+        return 1.0
+    if query in candidate or candidate in query:
+        return 0.9
+    query_tokens = set(query.split())
+    candidate_tokens = set(candidate.split())
+    if not query_tokens or not candidate_tokens:
+        return 0.0
+    overlap = query_tokens & candidate_tokens
+    return len(overlap) / min(len(query_tokens), len(candidate_tokens))
+
+
+def _contains_cjk(text: str) -> bool:
+    return bool(CJK_RE.search(str(text or "")))
+
+
+def square_artwork_url(url: str) -> str:
+    """Convierte la URL de 100x100 de iTunes en una portada cuadrada mayor."""
+    url = str(url or "").strip()
+    if not url.startswith(("http://", "https://")):
+        return ""
+    return ARTWORK_SIZE_RE.sub(r"/600x600bb.\1", url)
+
+
+def _result_score(result: dict[str, Any], title: str, artist: str,
+                  album: str) -> tuple[float, float] | None:
+    track = normalize(result.get("trackName", ""))
+    if not track:
+        return None
+
+    raw_title = normalize(title)
+    simplified_title = normalize(clean_title(title))
+    title_score = max(
+        _token_score(raw_title, track),
+        _token_score(simplified_title, track),
+    )
+    if title_score <= 0.0:
+        return None
+
+    query_artist = normalize(artist)
+    result_artist = normalize(result.get("artistName", ""))
+    if query_artist:
+        artist_match = _token_score(query_artist, result_artist)
+        if artist_match >= 0.99:
+            artist_score = 6.0
+        elif artist_match >= 0.5:
+            artist_score = 4.0
+        elif artist_match > 0.0:
+            artist_score = 1.0
+        else:
+            artist_score = -2.0
+    else:
+        artist_score = 0.0
+
+    album_score = 0.0
+    query_album = normalize(album)
+    if query_album and query_album == normalize(result.get("collectionName", "")):
+        album_score = 2.0
+
+    score = title_score * 10.0 + artist_score + album_score
+    return score, title_score
+
+
+def select_result(results: Iterable[dict[str, Any]], title: str, artist: str,
+                  album: str) -> dict[str, Any] | None:
+    best: tuple[float, dict[str, Any]] | None = None
+    for result in results:
+        if not isinstance(result, dict):
+            continue
+        if not square_artwork_url(str(result.get("artworkUrl100", ""))):
+            continue
+        scored = _result_score(result, title, artist, album)
+        if scored is None:
+            continue
+        score, title_score = scored
+        acceptable = (title_score >= 0.55 and score >= 4.5) \
+            or (title_score >= 0.34 and score >= 7.0)
+        if acceptable and (best is None or score > best[0]):
+            best = (score, result)
+    return best[1] if best is not None else None
+
+
+def build_queries(title: str, artist: str, album: str) -> list[str]:
+    title = str(title or "").strip()
+    artist = str(artist or "").strip()
+    album = str(album or "").strip()
+    simplified = clean_title(title)
+
+    candidates = [
+        " ".join(part for part in (title, artist) if part),
+        " ".join(part for part in (simplified, artist) if part),
+        " ".join(part for part in (simplified, album) if part),
+        simplified,
+    ]
+    queries: list[str] = []
+    seen: set[str] = set()
+    for candidate in candidates:
+        candidate = re.sub(r"\s+", " ", candidate).strip()
+        key = normalize(candidate)
+        if candidate and key and key not in seen:
+            seen.add(key)
+            queries.append(candidate)
+    return queries[:3]
+
+
+def load_cache(key: str) -> str | None:
+    path = cache_path(key)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return None
+    if data.get("version") != CACHE_VERSION:
+        return None
+    try:
+        if float(data.get("expires", 0)) <= time.time():
+            return None
+    except (TypeError, ValueError):
+        return None
+    url = data.get("url", "")
+    return str(url) if isinstance(url, str) else ""
+
+
+def store_cache(key: str, url: str, ttl: int) -> None:
+    path = cache_path(key)
+    data = {
+        "version": CACHE_VERSION,
+        "expires": time.time() + ttl,
+        "url": url,
+    }
+    tmp = path.with_suffix(".tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+
+
+@contextmanager
+def rate_limit() -> Iterable[None]:
+    """Serializa las consultas y deja al menos MIN_REQUEST_INTERVAL entre ellas."""
+    path = cache_dir() / ".last-request"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        handle = path.open("a+", encoding="utf-8")
+    except OSError:
+        yield
+        return
+
+    with handle:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            handle.seek(0)
+            raw = handle.read().strip()
+            try:
+                last = float(raw)
+            except ValueError:
+                last = 0.0
+            wait = MIN_REQUEST_INTERVAL - (time.time() - last)
+            if wait > 0:
+                time.sleep(wait)
+            handle.seek(0)
+            handle.truncate()
+            handle.write(str(time.time()))
+            handle.flush()
+        except OSError:
+            pass
+        try:
+            yield
+        finally:
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            except OSError:
+                pass
+
+
+def fetch_itunes(query: str, title: str, timeout: float = DEFAULT_TIMEOUT) -> list[dict[str, Any]]:
+    country = "JP" if _contains_cjk(title) else "US"
+    params = urllib.parse.urlencode({
+        "term": query,
+        "entity": "song",
+        "media": "music",
+        "limit": "10",
+        "country": country,
+    })
+    request = urllib.request.Request(
+        ITUNES_SEARCH_URL + "?" + params,
+        headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        data = json.load(response)
+    results = data.get("results", []) if isinstance(data, dict) else []
+    return results if isinstance(results, list) else []
+
+
+def resolve(title: str, artist: str, album: str,
+            timeout: float = DEFAULT_TIMEOUT) -> str:
+    title = str(title or "").strip()
+    artist = str(artist or "").strip()
+    album = str(album or "").strip()
+    if not title:
+        return ""
+
+    key = "\u001f".join((normalize(title), normalize(artist), normalize(album)))
+    cached = load_cache(key)
+    if cached is not None:
+        return cached
+
+    try:
+        for query in build_queries(title, artist, album):
+            with rate_limit():
+                results = fetch_itunes(query, title, timeout=timeout)
+            result = select_result(results, title, artist, album)
+            if result is None:
+                continue
+            url = square_artwork_url(str(result.get("artworkUrl100", "")))
+            if url:
+                store_cache(key, url, POSITIVE_TTL)
+                return url
+    except (OSError, ValueError, TypeError, urllib.error.URLError):
+        # Un fallo temporal no debe romper la reproducción ni ocultar la
+        # miniatura actual. Se reintenta más tarde, no en cada cambio de UI.
+        store_cache(key, "", ERROR_TTL)
+        return ""
+
+    store_cache(key, "", MISS_TTL)
+    return ""
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Busca una portada cuadrada para una pista de Flow.")
+    parser.add_argument("--title", default="", help="título de la pista")
+    parser.add_argument("--artist", default="", help="artista o canal")
+    parser.add_argument("--album", default="", help="álbum, si MPRIS lo expone")
+    parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT,
+                        help="timeout de red en segundos")
+    args = parser.parse_args(argv)
+
+    url = resolve(args.title, args.artist, args.album, timeout=args.timeout)
+    if url:
+        print(url)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

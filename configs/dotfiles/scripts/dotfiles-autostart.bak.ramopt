@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+
+# Default variables
+CACHE_FOLDER="$HOME/.cache/dotfiles"
+CACHE_FILE="$CACHE_FOLDER/current_wallpaper"
+DEFAULT_WALLPAPER="$HOME/.config/dotfiles/wallpapers/default.jpg"
+AWWW_DAEMON_VERSION="$(awww-daemon --version 2>/dev/null | awk '{ print $2 }')"
+AWWW_CACHE_FOLDER="${XDG_CACHE_HOME:-"$HOME/.cache"}/awww/$AWWW_DAEMON_VERSION"
+
+# Colors for UI
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+# --- UI Functions (Redirected to stderr) ---
+info() { echo -e "${GREEN}[INFO]${NC} $1" >&2; }
+warn() { echo -e "${YELLOW}[WARN]${NC} $1" >&2; }
+error() { echo -e "${RED}[ERROR]${NC} $1" >&2; }
+
+# Ensure that cache folder exists
+mkdir -p $HOME/.cache
+
+# Set Wallpaper
+mkdir -p $CACHE_FOLDER
+if [ ! -f $CACHE_FILE ]; then
+    touch $CACHE_FILE
+    echo "$DEFAULT_WALLPAPER" > "$CACHE_FILE"
+    info "Archivo de caché creado"
+fi
+
+# Start nmapplet
+nm-applet --indicator &
+
+# Quickshell reads its icon theme from QS_ICON_THEME, not from GTK. Hyprland
+# normally exports it (conf/environment.lua); fall back to reading the GTK
+# settings here so a manual run of this script still themes the dock icons.
+if [ -z "$QS_ICON_THEME" ]; then
+    GTK_SETTINGS="$HOME/.config/gtk-3.0/settings.ini"
+    if [ -f "$GTK_SETTINGS" ]; then
+        ICON_THEME="$(grep 'gtk-icon-theme-name' "$GTK_SETTINGS" | sed 's/.*\s*=\s*//')"
+        [ -n "$ICON_THEME" ] && export QS_ICON_THEME="$ICON_THEME"
+    fi
+fi
+info "Quickshell icon theme: ${QS_ICON_THEME:-<unset>}"
+
+# Si el fondo guardado es un vídeo, muestra primero su fotograma estático con
+# awww. Así Quickshell arranca sobre el mismo frame que luego anima y no se ve
+# el fondo estático anterior mientras se crea la superficie de vídeo.
+info "Mostrando el fotograma del fondo animado, si corresponde"
+~/.config/dotfiles/scripts/dotfiles-video-backup apply || true
+
+# Kill any existing qs instances
+killall qs 2>/dev/null || true
+
+# Start Quickshell first
+info "Iniciando Quickshell"
+qs &
+
+# Wait for qs process to be ready, then let IPC initialize
+info "Esperando a Quickshell..."
+timeout=15
+elapsed=0
+until pgrep -x qs >/dev/null 2>&1; do
+    sleep 0.2
+    elapsed=$((elapsed + 1))
+    if [ $elapsed -ge $((timeout * 5)) ]; then
+        warn "Quickshell no arrancó en ${timeout}s"
+        break
+    fi
+done
+sleep 0.5
+info "Quickshell listo"
+
+# Apply wallpaper theming on every start — qs is guaranteed ready for IPC calls.
+# Theming (matugen colors, quickshell reload) must always run.
+# Only the awww image set is skipped when already cached, to avoid a flicker.
+if [[ -z $(find "$AWWW_CACHE_FOLDER" -mindepth 1 -maxdepth 1 -type f -print -quit 2>/dev/null) ]]; then
+    info "Fondo establecido desde la caché $(cat $CACHE_FILE)"
+    ~/.config/dotfiles/scripts/dotfiles-wallpaper "$(cat $CACHE_FILE)" &
+else
+    info "Caché de awww presente; aplicando solo el tema para $(cat $CACHE_FILE)"
+    ~/.config/dotfiles/scripts/dotfiles-wallpaper "$(cat $CACHE_FILE)" --skip-wallpaper &
+fi
+
+# Start Dotfiles Settings App
+info "Iniciando Ajustes de Dotfiles"
+PROFILE="dotfiles" qs -p $HOME/.local/share/dotfiles-settings/quickshell &
+info "Ajustes de Dotfiles iniciados"
+
+# Start Quickshell Overview
+info "Iniciando la vista general de Quickshell"
+qs -p $HOME/.local/share/quickshell-overview &
+info "Vista general de Quickshell iniciada"
+
+# Start Dock
+# External ML4W Dock dependency (https://github.com/mylinuxforwork/ml4w-dock).
+# The upstream name and command are kept intentionally; see CREDITS.md.
+info "Iniciando el dock"
+ml4w-dock start &
+info "Dock iniciado"
+
+# Start Welcome App
+info "Iniciando la aplicación de bienvenida"
+if [ ! -f $HOME/.cache/dotfiles-welcome-autostart ]; then
+    timeout=30
+    count=0
+    sleep 1
+    until qs ipc call welcome toggle >/dev/null 2>&1; do
+        (( count++ ))
+        if (( count >= timeout )); then
+            warn "El IPC de bienvenida no está disponible tras ${timeout}s"
+            break
+        fi
+        sleep 1
+    done
+    info "Bienvenida iniciada"
+else
+    info "Bienvenida desactivada"
+fi

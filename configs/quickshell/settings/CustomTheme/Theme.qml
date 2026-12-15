@@ -64,6 +64,8 @@ QtObject {
     property var themeReader: Process {
         id: reader
         command: ["cat", Quickshell.env("HOME") + "/.local/share/dotfiles-settings/colors/colors.json"]
+        // Restaura la última paleta guardada al iniciar o recargar Quickshell.
+        running: true
         
         // REQUIRED: Quickshell needs this to parse the binary stream into text
         stdout: StdioCollector {
@@ -94,6 +96,6 @@ QtObject {
         reader.running = true;
     }
 
-    // Load the JSON colors automatically when Quickshell starts
-    // Component.onCompleted: reloadTheme()
+    // El proceso reader arranca con running: true y restaura el JSON
+    // persistido durante la inicialización.
 }

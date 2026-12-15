@@ -125,7 +125,7 @@ if ((WITH_PACKAGES)); then
     bluez bluez-utils blueman playerctl brightnessctl
     pipewire pipewire-pulse wireplumber pavucontrol
     grim slurp swappy jq bc
-    noto-fonts noto-fonts-emoji ttf-firacode-nerd ttf-jetbrains-mono-nerd otf-font-awesome
+    noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-firacode-nerd ttf-jetbrains-mono-nerd otf-font-awesome
     kitty nautilus btop gnome-text-editor gvfs fastfetch
     matugen nwg-displays awww swaync librewolf
   )

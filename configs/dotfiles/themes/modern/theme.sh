@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Dotfiles Theme Modern
 
-# Set waybar
-echo "/modern;/modern/default" > $HOME/.config/dotfiles/settings/waybar-theme.sh
-$HOME/.config/waybar/launch.sh &
+# (waybar eliminado)
+# waybar theme setting removed
+# waybar eliminado (quickshell only)
 
 # Set swaync
 echo '@import "themes/modern/style.css";' > $HOME/.config/swaync/style.css

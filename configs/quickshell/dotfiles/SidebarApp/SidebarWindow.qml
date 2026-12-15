@@ -68,6 +68,46 @@ PanelWindow {
         }
     }
 
+    // --- CERRAR AL SACAR EL PUNTERO ---
+    // El panel se cierra cuando el puntero abandona su área. Mientras el
+    // puntero siga sobre el borde de activación (activationHeld) se mantiene
+    // abierto, para poder entrar desde ahí sin que se cierre por el camino.
+    // La espera absorbe los huecos momentáneos del recorrido.
+    property bool activationHeld: false
+    readonly property bool pointerInside: leaveHover.hovered || activationHeld
+
+    HoverHandler {
+        id: leaveHover
+    }
+
+    Timer {
+        id: leaveCloseTimer
+        // Cerrar al alejar el mouse un poco (no esperar a ir al fondo).
+        interval: 180
+        repeat: false
+        onTriggered: {
+            if (root.isOpen && !leaveHover.hovered && !root.activationHeld)
+                root.isOpen = false
+        }
+    }
+
+    onPointerInsideChanged: {
+        if (pointerInside)
+            leaveCloseTimer.stop()
+        else if (root.isOpen)
+            leaveCloseTimer.restart()
+    }
+
+    onActivationHeldChanged: {
+        if (activationHeld) leaveCloseTimer.stop()
+        else if (root.isOpen) leaveCloseTimer.restart()
+    }
+
+    onIsOpenChanged: {
+        if (!isOpen)
+            leaveCloseTimer.stop()
+    }
+
     IpcHandler {
         target: "sidebar"
         function toggle(): void { root.isOpen = !root.isOpen }
@@ -560,57 +600,7 @@ PanelWindow {
                     Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.primary; opacity: 0.3; Layout.topMargin: 5; Layout.bottomMargin: 5 }
 
 
-                    // --- STATUS BAR ENGINE ---
-                    // Select which bar Dotfiles uses. The choice is persisted to
-                    // ~/.config/dotfiles/settings/statusbar (read by everything else
-                    // here and by the toggle/reload scripts). On = Quickshell,
-                    // Off = Waybar. Flipping it also applies the change live:
-                    // it shows the selected bar and hides the other.
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Text { text: "Motor de barra de estado"; color: Theme.primary; font.family: Theme.fontFamily; font.pixelSize: 16 }
-                        Item { Layout.fillWidth: true }
-                        Text {
-                            text: engineSwitch.checked ? "Quickshell" : "Waybar"
-                            color: Theme.primary
-                            opacity: 0.7
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 14
-                            Layout.rightMargin: 8
-                        }
-                        DotfilesSwitch {
-                            id: engineSwitch
-                            property bool ready: false
-                            // Read the configured engine (defaults to waybar).
-                            Process {
-                                command: ["bash", "-c", "sb=$(tr -d '[:space:]' < ~/.config/dotfiles/settings/statusbar 2>/dev/null); [ \"$sb\" = quickshell ] && echo 1 || echo 0"]
-                                running: root.isOpen
-                                stdout: StdioCollector {
-                                    onStreamFinished: {
-                                        engineSwitch.checked = (this.text.trim() === "1")
-                                        engineSwitch.ready = true
-                                    }
-                                }
-                            }
-                            onClicked: {
-                                if (!ready) return;
-                                // Persist the selection, then apply it live:
-                                // enable the chosen bar and disable the other.
-                                let cmd = checked
-                                    ? "echo quickshell > ~/.config/dotfiles/settings/statusbar; qs ipc call statusbar enable; touch ~/.config/dotfiles/settings/waybar-disabled; " + Quickshell.env("HOME") + "/.config/waybar/launch.sh"
-                                    : "echo waybar > ~/.config/dotfiles/settings/statusbar; rm -f ~/.config/dotfiles/settings/waybar-disabled; " + Quickshell.env("HOME") + "/.config/waybar/launch.sh; qs ipc call statusbar disable"
-                                console.log("Status Bar Engine cmd: " + cmd)
-                                Quickshell.execDetached(["bash", "-c", cmd])
-                            }
-                        }
-                        Item { implicitWidth: 28 }
-                    }
-
-                    // --- STATUS BAR ---
-                    // Single toggle for whichever bar Dotfiles is configured to
-                    // use (read from ~/.config/dotfiles/settings/statusbar): either
-                    // waybar or the quickshell statusbar. The scripts handle the
-                    // per-bar specifics; this row only reflects/flips the state.
+                    // --- STATUS BAR (Quickshell only) ---
                     RowLayout {
                         Layout.fillWidth: true
                         Text { text: "Barra de estado"; color: Theme.primary; font.family: Theme.fontFamily; font.pixelSize: 16 }
@@ -618,27 +608,16 @@ PanelWindow {
                         DotfilesSwitch {
                             id: statusbarSwitch
                             property bool ready: false
-                            property string activeBar: "waybar"
-                            // Read the active bar and its current on/off state in
-                            // one shot ("<bar> <0|1>"): for quickshell the
-                            // "enabled" flag in its config.json, for
-                            // waybar the presence of the waybar-disabled marker.
                             Process {
                                 id: statusbarStateProc
-                                command: ["bash", "-c", "sb=$(tr -d '[:space:]' < ~/.config/dotfiles/settings/statusbar 2>/dev/null); [ -n \"$sb\" ] || sb=waybar; if [ \"$sb\" = quickshell ]; then grep -q '\"enabled\"[[:space:]]*:[[:space:]]*false' ~/.config/dotfiles-statusbar/config.json 2>/dev/null && s=0 || s=1; else test -f ~/.config/dotfiles/settings/waybar-disabled && s=0 || s=1; fi; echo \"$sb $s\""]
+                                command: ["bash", "-c", "grep -q '\"enabled\"[[:space:]]*:[[:space:]]*false' ~/.config/dotfiles-statusbar/config.json 2>/dev/null && echo 0 || echo 1"]
                                 stdout: StdioCollector {
                                     onStreamFinished: {
-                                        let parts = this.text.trim().split(" ")
-                                        statusbarSwitch.activeBar = parts[0]
-                                        statusbarSwitch.checked = (parts[1] === "1")
+                                        statusbarSwitch.checked = (this.text.trim() === "1")
                                         statusbarSwitch.ready = true
                                     }
                                 }
                             }
-                            // Re-read the state periodically while the sidebar is
-                            // open so the switch tracks external toggles (e.g. the
-                            // SUPER+CTRL+B keybinding) live, not just on reopen.
-                            // triggeredOnStart gives the initial read on open.
                             Timer {
                                 interval: 1000
                                 repeat: true
@@ -648,16 +627,7 @@ PanelWindow {
                             }
                             onClicked: {
                                 if (!ready) return;
-                                // Send an absolute command matching the switch's
-                                // post-click position (rather than a blind toggle)
-                                // so the switch always reflects the real bar state,
-                                // even if the bar was toggled elsewhere meanwhile.
-                                let cmd = activeBar === "quickshell"
-                                    ? (checked ? "qs ipc call statusbar enable"
-                                               : "qs ipc call statusbar disable")
-                                    : (checked ? "rm -f ~/.config/dotfiles/settings/waybar-disabled; " + Quickshell.env("HOME") + "/.config/waybar/launch.sh"
-                                               : "touch ~/.config/dotfiles/settings/waybar-disabled; " + Quickshell.env("HOME") + "/.config/waybar/launch.sh")
-                                console.log("Status Bar cmd: " + cmd)
+                                let cmd = checked ? "qs ipc call statusbar enable" : "qs ipc call statusbar disable"
                                 Quickshell.execDetached(["bash", "-c", cmd])
                             }
                         }
@@ -673,35 +643,11 @@ PanelWindow {
 
                                 background: Rectangle { color: Theme.background; border.color: Theme.primary; border.width: 1; radius: 8 }
                                 DotfilesMenuItem { text: "Recargar barra de estado"; onClicked: {
-                                        // Reads the settings file and reloads the
-                                        // matching bar.
-                                        Quickshell.execDetached(["bash", "-c", "~/.config/dotfiles/scripts/dotfiles-reload-statusbar"])
-                                    }
-                                }
-                                DotfilesMenuItem {
-                                    text: "Seleccionar tema de Waybar"
-                                    visible: statusbarSwitch.activeBar === "waybar"
-                                    height: visible ? implicitHeight : 0
-                                    onClicked: {
-                                        Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/waybar/themeswitcher.sh"])
-                                    }
-                                }
-                                DotfilesMenuItem {
-                                    text: "Editar enlaces rápidos"
-                                    visible: statusbarSwitch.activeBar === "waybar"
-                                    height: visible ? implicitHeight : 0
-                                    onClicked: {
-                                        root.isOpen = false
-                                        Quickshell.execDetached(["gnome-text-editor", Quickshell.env("HOME") + "/.config/dotfiles/settings/waybar-quicklinks.json"])
+                                        Quickshell.execDetached(["bash", "-c", "qs ipc call statusbar reload || ~/.config/dotfiles/scripts/dotfiles-reload-statusbar"])
                                     }
                                 }
                                 DotfilesMenuItem {
                                     text: "Editar configuración"
-                                    // The statusbar's own settings file, created
-                                    // on its first start, is meant to be edited
-                                    // directly.
-                                    visible: statusbarSwitch.activeBar === "quickshell"
-                                    height: visible ? implicitHeight : 0
                                     onClicked: {
                                         root.isOpen = false
                                         Quickshell.execDetached(["bash", "-c", "~/.config/dotfiles/settings/editor.sh ~/.config/dotfiles-statusbar/config.json"])
@@ -810,7 +756,7 @@ PanelWindow {
                             // counts as on, matching the dock's own default.
                             Process {
                                 id: dockStateProc
-                                command: ["bash", "-c", "grep -q '\"enabled\"[[:space:]]*:[[:space:]]*false' ~/.config/ml4w-dock/config.json 2>/dev/null && echo 0 || echo 1"]
+                                command: ["bash", "-c", "grep -q '\"enabled\"[[:space:]]*:[[:space:]]*false' ~/.config/dotfiles-dock/config.json 2>/dev/null && echo 0 || echo 1"]
                                 stdout: StdioCollector {
                                     onStreamFinished: {
                                         console.log("Test for Dock: " + this.text.trim())
@@ -835,9 +781,7 @@ PanelWindow {
                                 // The dock owns the file write; just tell it the
                                 // new state via IPC. `checked` already reflects
                                 // the post-click position.
-                                let ipcCmd = checked
-                                ? "ml4w-dock enable"
-                                : "ml4w-dock disable"
+                                let ipcCmd = checked ? "qs ipc call dock enable" : "qs ipc call dock disable"
                                 console.log("Dock cmd: " + ipcCmd)
                                 Quickshell.execDetached(["bash", "-c", ipcCmd])
                             }
@@ -854,28 +798,18 @@ PanelWindow {
 
                                 background: Rectangle { color: Theme.background; border.color: Theme.primary; border.width: 1; radius: 8 }
                                 DotfilesMenuItem { text: "Recargar dock"; onClicked: {
-                                        // Tells the running dock to re-read its
-                                        // settings files and apply them live.
-                                        Quickshell.execDetached(["bash", "-c", "~/.config/dotfiles/scripts/dotfiles-reload-dock"])
+                                        Quickshell.execDetached(["bash", "-c", "qs ipc call dock reload"])
+                                    }
+                                }
+                                DotfilesMenuItem { text: "Alternar auto-ocultar"; onClicked: {
+                                        Quickshell.execDetached(["bash", "-c", "qs ipc call dock autohideToggle"])
                                     }
                                 }
                                 DotfilesMenuItem {
-                                    text: "Ajustes"
-                                    // Opens the dock's own settings dialog
-                                    // (autohide lives there now).
+                                    text: "Editar pines/config"
                                     onClicked: {
                                         root.isOpen = false
-                                        Quickshell.execDetached(["bash", "-c", "ml4w-dock settings"])
-                                    }
-                                }
-                                DotfilesMenuItem {
-                                    text: "Editar configuración"
-                                    // The dock opens its own settings file in
-                                    // dock.editorCommand (xdg-open without one),
-                                    // the same as its menu's entry.
-                                    onClicked: {
-                                        root.isOpen = false
-                                        Quickshell.execDetached(["bash", "-c", "ml4w-dock edit"])
+                                        Quickshell.execDetached(["bash", "-c", "~/.config/dotfiles/settings/editor.sh ~/.config/dotfiles-dock/config.json"])
                                     }
                                 }
                             }
@@ -932,7 +866,7 @@ PanelWindow {
                                 }
                             }
                             // Re-read while the sidebar is open so the switch
-                            // tracks external toggles (waybar hypridle module)
+                            // tracks external toggles (hypridle module)
                             // live. triggeredOnStart gives the initial read.
                             Timer {
                                 interval: 1000
@@ -943,7 +877,7 @@ PanelWindow {
                             }
                             onClicked: {
                                 if (!ready) return;
-                                // Same script waybar uses, so both stay in sync.
+                                // Same script hypridle toggle uses, so both stay in sync.
                                 Quickshell.execDetached(["bash", "-c", Quickshell.env("HOME") + "/.config/hypr/scripts/hypridle.sh toggle"])
                             }
                         }

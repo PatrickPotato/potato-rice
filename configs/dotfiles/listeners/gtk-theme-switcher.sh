@@ -69,9 +69,7 @@ apply_theme() {
         qs -p $HOME/.local/share/dotfiles-settings/quickshell ipc call theme-manager reload
         echo "Tema de Ajustes de Dotfiles actualizado"
 
-        # Reload Waybar
-        nohup bash -c "$HOME/.config/waybar/launch.sh" > /dev/null 2>&1 &
-        disown
+        # Waybar eliminado: no se recarga
 
         $HOME/.config/hypr/scripts/gtk.sh &
 
@@ -88,9 +86,7 @@ apply_theme() {
         qs ipc call theme-manager reload
         echo "Tema de Quickshell actualizado"
 
-        # Reload Waybar
-        nohup bash -c "$HOME/.config/waybar/launch.sh" > /dev/null 2>&1 &
-        disown
+        # Waybar eliminado: no se recarga
 
         $HOME/.config/hypr/scripts/gtk.sh &
 

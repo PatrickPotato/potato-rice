@@ -131,30 +131,5 @@ Rectangle {
             }
         }
     }
-
-    // Consulta el estado real de OBS (también si la grabación se inició desde
-    // la propia ventana de OBS). El proceso permanece en ejecución y emite
-    // "1" o "0" cuando cambia el estado de grabación.
-    Process {
-        id: obsStatus
-        command: ["python3", Quickshell.env("HOME") + "/.config/hypr/scripts/capturadora.py", "--watch-obs-status"]
-        running: true
-        stdout: SplitParser {
-            onRead: data => {
-                tray.obsRecording = data.trim() === "1"
-            }
-        }
-        onExited: function(code) {
-            tray.obsRecording = false
-            obsStatusRestart.restart()
-        }
-    }
-
-    Timer {
-        id: obsStatusRestart
-        interval: 3000
-        repeat: false
-        onTriggered: obsStatus.running = true
-    }
 }
 

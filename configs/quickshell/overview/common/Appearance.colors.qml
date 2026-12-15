@@ -5,13 +5,13 @@ QtObject {
     id: m3
 
     property color m3primary: "#d1bcfd"
-    property color m3onPrimary: "#37265d"
+    property color m3onPrimary: "#37265c"
 
     property color m3primaryContainer: "#4e3d75"
     property color m3onPrimaryContainer: "#eaddff"
 
     property color m3secondary: "#ccc2db"
-    property color m3onSecondary: "#332d41"
+    property color m3onSecondary: "#342d41"
 
     property color m3secondaryContainer: "#4a4358"
     property color m3onSecondaryContainer: "#e9def8"

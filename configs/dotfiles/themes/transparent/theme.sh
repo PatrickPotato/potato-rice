@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Dotfiles Theme Transparent
 
-# Set waybar
-echo "/transparent-centered;/transparent-centered/default" > $HOME/.config/dotfiles/settings/waybar-theme.sh
-$HOME/.config/waybar/launch.sh &
+# (waybar eliminado)
+# waybar theme setting removed
+# waybar eliminado (quickshell only)
 
 # Set swaync
 echo '@import "themes/glass/style.css";' > $HOME/.config/swaync/style.css

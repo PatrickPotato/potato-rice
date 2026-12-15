@@ -58,6 +58,12 @@ Item {
     property var latched: ({})
     property string activeEdge: ""
 
+    // Estado de puntero por borde. Los paneles lo leen para no cerrarse
+    // mientras el cursor todavía está en su zona de activación.
+    readonly property bool topHovered: root.edgeHovered("top")
+    readonly property bool rightHovered: root.edgeHovered("right")
+    readonly property bool leftHovered: root.edgeHovered("left")
+
     FileView {
         id: configFile
         path: Qt.url(Quickshell.env("HOME")

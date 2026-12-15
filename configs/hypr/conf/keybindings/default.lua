@@ -92,9 +92,7 @@ hl.bind(mainMod .. " + ALT + down", hl.dsp.window.swap({ direction = "d" }), { d
 -- Actions
 hl.bind(mainMod .. " + CTRL + R", hl.dsp.exec_cmd("hyprctl reload"), { description = "Recargar la configuración de Hyprland" })
 hl.bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd("~/.config/hypr/scripts/toggle-animations.sh"), { description = "Activar o desactivar las animaciones" })
-hl.bind(mainMod .. " + PRINT", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot.sh"), { description = "Abrir la capturadora (capturas y grabación OBS)" })
-hl.bind(mainMod .. " + ALT + F", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot.sh --instant"), { description = "Hacer una captura instantánea de pantalla completa" })
-hl.bind(mainMod .. " + ALT + S", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot.sh --instant-area"), { description = "Hacer una captura instantánea de un área" })
+hl.bind("PRINT", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot.sh"), { description = "Captura por selección al portapapeles" })
 hl.bind(mainMod .. " + ALT + A", hl.dsp.exec_cmd("~/.config/hypr/scripts/text-extractor.sh"), { description = "Extraer texto de un área" })
 hl.bind(mainMod .. " + CTRL + P", hl.dsp.exec_cmd("qs ipc call power toggle"), { description = "Abrir el menú de energía" })
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("~/.config/dotfiles/scripts/dotfiles-wallpaper-app --random"), { description = "Cambiar el fondo de pantalla" })
@@ -111,7 +109,6 @@ hl.bind(mainMod .. " + ALT + D", hl.dsp.exec_cmd("~/.config/dotfiles/scripts/dot
 hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("~/.config/hypr/scripts/loadconfig.sh"), { description = "Recargar la configuración de Hyprland" })
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("~/.config/dotfiles/scripts/dotfiles-cliphist"), { description = "Abrir el gestor del portapapeles" })
 hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("qs ipc call palette toggle"), { description = "Abrir el selector de paletas de color" })
-hl.bind(mainMod .. " + CTRL + T", hl.dsp.exec_cmd("~/.config/waybar/themeswitcher.sh"), { description = "Abrir el selector de temas de Waybar" })
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd("~/.config/dotfiles/scripts/dotfiles-toggle-theme"), { description = "Alternar entre modo claro y oscuro" })
 hl.bind(mainMod .. " + CTRL + S", hl.dsp.exec_cmd("qs ipc call sidebar toggle"), { description = "Abrir la barra lateral" })
 hl.bind(mainMod .. " + CTRL + C", hl.dsp.exec_cmd("qs ipc call calendar toggle"), { description = "Abrir el calendario" })

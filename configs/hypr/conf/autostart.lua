@@ -28,9 +28,6 @@ hl.on("hyprland.start", function ()
     -- Start listeners
     hl.exec_cmd("~/.config/dotfiles/listeners.sh --startall")
 
-    -- Start waybar
-    hl.exec_cmd(HOME .. "/.config/waybar/launch.sh")
-
     -- Start polkit daemon
     hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")
 
@@ -56,19 +53,4 @@ hl.on("hyprland.start", function ()
 
     -- Start autostart cleanup
     hl.exec_cmd("~/.config/hypr/scripts/cleanup.sh")
-
-    -- Ascendara's "Open on startup" uses Electron's app.setLoginItemSettings,
-    -- which is a no-op on Linux. Honor the app's own settings here instead.
-    local ascendara_settings = io.open(HOME .. "/.config/ascendara/ascendarasettings.json", "r")
-    if ascendara_settings then
-        local ascendara_json = ascendara_settings:read("*a")
-        ascendara_settings:close()
-        if ascendara_json:match('"openOnStartup"%s*:%s*true') then
-            local cmd = '"' .. HOME .. '/.local/bin/Ascendara.AppImage" --no-sandbox'
-            if ascendara_json:match('"startMinimized"%s*:%s*true') then
-                cmd = cmd .. " --hidden"
-            end
-            hl.exec_cmd("pgrep -x ascendara >/dev/null 2>&1 || " .. cmd)
-        end
-    end
 end)

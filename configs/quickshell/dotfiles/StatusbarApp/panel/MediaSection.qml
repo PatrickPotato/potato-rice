@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.CustomTheme
+import "MediaMetadata.js" as MediaMetadata
 
 // Medios: reproductor MPRIS actual con controles de transporte. Si no hay
 // reproductor, o el reproductor no expone la acción, se desactiva el botón en
@@ -137,7 +138,8 @@ Item {
             Layout.topMargin: 4
             text: root.mediaTitle()
             color: Theme.on_background
-            font.family: Theme.fontFamily
+            font.family: MediaMetadata.fontFamilyFor(
+                root.mediaTitle(), Theme.fontFamily, Theme.cjkFontFamily)
             font.pixelSize: 17
             font.bold: true
             horizontalAlignment: Text.AlignHCenter
@@ -150,7 +152,10 @@ Item {
                 ? root.media.artist : "Artista desconocido"
             color: Theme.on_background
             opacity: 0.7
-            font.family: Theme.fontFamily
+            font.family: MediaMetadata.fontFamilyFor(
+                root.media && root.media.artist !== ""
+                    ? root.media.artist : "Artista desconocido",
+                Theme.fontFamily, Theme.cjkFontFamily)
             font.pixelSize: 13
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
@@ -161,7 +166,9 @@ Item {
             text: root.media ? root.media.identity : ""
             color: Theme.on_background
             opacity: 0.45
-            font.family: Theme.fontFamily
+            font.family: MediaMetadata.fontFamilyFor(
+                root.media ? root.media.identity : "",
+                Theme.fontFamily, Theme.cjkFontFamily)
             font.pixelSize: 11
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight

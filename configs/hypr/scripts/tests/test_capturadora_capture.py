@@ -195,6 +195,43 @@ class CaptureHideTests(unittest.TestCase):
                 self.assertEqual(add.call_args.args[2:], (mode, action))
 
 
+class WindowCloseTests(unittest.TestCase):
+    def test_escape_closes_only_the_current_window(self) -> None:
+        window = make_window()
+        window.close = mock.Mock()
+
+        handled = window._on_key_pressed(
+            None, capturadora.Gdk.KEY_Escape, 0, capturadora.Gdk.ModifierType(0)
+        )
+
+        self.assertTrue(handled)
+        window.close.assert_called_once_with()
+
+    def test_other_keys_do_not_close_the_window(self) -> None:
+        window = make_window()
+        window.close = mock.Mock()
+
+        handled = window._on_key_pressed(
+            None, capturadora.Gdk.KEY_Return, 0, capturadora.Gdk.ModifierType(0)
+        )
+
+        self.assertFalse(handled)
+        window.close.assert_not_called()
+
+
+class ApplicationFlagsTests(unittest.TestCase):
+    def test_application_allows_multiple_instances(self) -> None:
+        # Se evita inicializar GTK para que la prueba no dependa de un display.
+        with mock.patch.object(
+            capturadora.Gtk.Application, "__init__", return_value=None
+        ) as init:
+            app = capturadora.CapturadoraApp()
+
+        flags = init.call_args.kwargs["flags"]
+        self.assertTrue(flags & capturadora.Gio.ApplicationFlags.NON_UNIQUE)
+        self.assertIsNone(app.window)
+
+
 class WindowMappedTests(unittest.TestCase):
     @staticmethod
     def fake_clients(*clients: dict) -> SimpleNamespace:

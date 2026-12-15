@@ -89,16 +89,7 @@ write_color() {
     printf '%s\n' "$1" > "$COLOR_FILE"
 }
 
-reload_waybar() {
-    [ -f "$SETTINGS_WAYBAR_DISABLED" ] && return 0
-    if pgrep -x waybar >/dev/null 2>&1; then
-        killall waybar >/dev/null 2>&1 || true
-        sleep 0.5
-    fi
-    nohup bash -c "$HOME/.config/waybar/launch.sh" > /dev/null 2>&1 &
-    disown
-    info "Waybar reiniciado"
-}
+reload_waybar() { return 0; }
 
 reload_quickshell() {
     if pgrep -x qs >/dev/null 2>&1; then
@@ -110,7 +101,7 @@ reload_quickshell() {
 }
 
 reload_consumers() {
-    reload_waybar
+    # reload_waybar (waybar eliminado)
     reload_quickshell
     if command -v pywalfox >/dev/null 2>&1; then
         pywalfox update >/dev/null 2>&1 || true

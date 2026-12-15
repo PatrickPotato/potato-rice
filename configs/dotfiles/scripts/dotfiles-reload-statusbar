@@ -11,7 +11,7 @@
 settings_file="$HOME/.config/dotfiles/settings/statusbar"
 
 # Default to waybar if no setting file is present.
-statusbar="waybar"
+statusbar="quickshell"
 if [ -f "$settings_file" ]; then
     statusbar=$(tr -d '[:space:]' < "$settings_file")
 fi
@@ -21,7 +21,8 @@ case "$statusbar" in
         qs ipc call statusbar reload
         ;;
     waybar)
-        "$HOME/.config/waybar/launch.sh"
+        # waybar eliminado: usar quickshell
+        qs ipc call statusbar enable
         ;;
     *)
         echo "Barra de estado desconocida '$statusbar' en $settings_file" >&2

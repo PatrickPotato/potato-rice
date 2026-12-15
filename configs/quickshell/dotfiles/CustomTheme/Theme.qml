@@ -8,6 +8,10 @@ QtObject {
     
     // Static properties
     readonly property string fontFamily: "Fira Sans Semibold"
+    // Fira conserva el aspecto del resto de idiomas; para un texto que contiene
+    // caracteres CJK se usa explícitamente la variante japonesa, que de otro
+    // modo fontconfig podría sustituir por la coreana o la china.
+    readonly property string cjkFontFamily: "Noto Sans CJK JP"
     
     // True while the loaded palette is a light one. Derived from the palette
     // itself rather than read from the GTK preference, so it updates atomically
@@ -69,6 +73,8 @@ QtObject {
     property var themeReader: Process {
         id: reader
         command: ["cat", Quickshell.env("HOME") + "/.config/dotfiles/colors/colors.json"]
+        // Restaura la última paleta guardada al iniciar o recargar Quickshell.
+        running: true
         
         // REQUIRED: Quickshell needs this to parse the binary stream into text
         stdout: StdioCollector {
@@ -99,6 +105,6 @@ QtObject {
         reader.running = true;
     }
 
-    // Load the JSON colors automatically when Quickshell starts
-    // Component.onCompleted: reloadTheme()
+    // El proceso reader arranca con running: true y restaura el JSON
+    // persistido durante la inicialización.
 }

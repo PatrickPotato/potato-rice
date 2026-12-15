@@ -47,11 +47,14 @@ Las diferencias principales con ML4W están explicadas en
 - `bootstrap.sh`: instalación de un solo comando para Arch Linux.
 - `tests/test-install.sh`, `tests/test-sync.sh`,
   `tests/test-wallpaper-qml.sh`, `tests/test-wallpaper-restore.sh`,
-  `tests/test-wallpaper-backup.sh` y `tests/test-wallpaper-sddm.sh`: pruebas
-  locales sin tocar el sistema real. La prueba QML cubre el cambio y la
-  restauración del fondo animado; `test-wallpaper-restore.sh` comprueba la
-  detección por contenido, `test-wallpaper-backup.sh` la captura y el fotograma
-  de arranque, y `test-wallpaper-sddm.sh` la captura para SDDM.
+  `tests/test-wallpaper-backup.sh`, `tests/test-wallpaper-sddm.sh`,
+  `tests/test-media-qml.sh` y `tests/test_flow_artwork.py`: pruebas locales sin
+  tocar el sistema real. La prueba QML cubre el cambio y la restauración del
+  fondo animado; `test-wallpaper-restore.sh` comprueba la detección por
+  contenido, `test-wallpaper-backup.sh` la captura y el fotograma de arranque,
+  `test-wallpaper-sddm.sh` la captura para SDDM, `test-media-qml.sh` los títulos
+  Unicode y japoneses del panel de medios, y `test_flow_artwork.py` la búsqueda
+  de portadas cuadradas para Flow.
 
 ## Instalación rápida en Arch Linux
 

@@ -73,6 +73,43 @@ PanelWindow {
     onIsOpenChanged: {
         if (isOpen)
             Qt.callLater(function() { grid.positionViewAtBeginning() })
+        else
+            leaveCloseTimer.stop()
+    }
+
+    // --- CERRAR AL SACAR EL PUNTERO ---
+    // El panel se cierra cuando el puntero abandona su área. Mientras el
+    // puntero siga sobre el borde de activación (activationHeld) se mantiene
+    // abierto, para poder entrar desde ahí sin que se cierre por el camino.
+    // La espera absorbe los huecos momentáneos del recorrido.
+    property bool activationHeld: false
+    readonly property bool pointerInside: leaveHover.hovered || activationHeld
+
+    HoverHandler {
+        id: leaveHover
+    }
+
+    Timer {
+        id: leaveCloseTimer
+        // Cerrar al alejar el mouse un poco.
+        interval: 180
+        repeat: false
+        onTriggered: {
+            if (root.isOpen && !leaveHover.hovered && !root.activationHeld)
+                root.isOpen = false
+        }
+    }
+
+    onPointerInsideChanged: {
+        if (pointerInside)
+            leaveCloseTimer.stop()
+        else if (root.isOpen)
+            leaveCloseTimer.restart()
+    }
+
+    onActivationHeldChanged: {
+        if (activationHeld) leaveCloseTimer.stop()
+        else if (root.isOpen) leaveCloseTimer.restart()
     }
 
     // --- IPC HANDLER ---

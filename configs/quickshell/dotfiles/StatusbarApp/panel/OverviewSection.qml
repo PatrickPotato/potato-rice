@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.CustomTheme
+import "MediaMetadata.js" as MediaMetadata
 
 // Resumen: reloj grande, clima, reproducción actual y carga del sistema.
 // Cada bloque es pulsable y lleva a la sección correspondiente.
@@ -235,7 +236,8 @@ Item {
                         Layout.fillWidth: true
                         text: root.mediaTitle()
                         color: Theme.on_background
-                        font.family: Theme.fontFamily
+                        font.family: MediaMetadata.fontFamilyFor(
+                            root.mediaTitle(), Theme.fontFamily, Theme.cjkFontFamily)
                         font.pixelSize: 14
                         font.bold: true
                         elide: Text.ElideRight
@@ -246,7 +248,8 @@ Item {
                         text: root.mediaDetail()
                         color: Theme.on_background
                         opacity: 0.6
-                        font.family: Theme.fontFamily
+                        font.family: MediaMetadata.fontFamilyFor(
+                            root.mediaDetail(), Theme.fontFamily, Theme.cjkFontFamily)
                         font.pixelSize: 11
                         elide: Text.ElideRight
                     }

@@ -83,22 +83,37 @@ else
     ~/.config/dotfiles/scripts/dotfiles-wallpaper "$(cat $CACHE_FILE)" --skip-wallpaper &
 fi
 
-# Start Dotfiles Settings App
-info "Iniciando Ajustes de Dotfiles"
-PROFILE="dotfiles" qs -p $HOME/.local/share/dotfiles-settings/quickshell &
-info "Ajustes de Dotfiles iniciados"
+# Start Dotfiles Settings App (on-demand para ahorrar RAM)
+# Para reactivar al inicio: borra $HOME/.config/dotfiles/settings/settings-disabled
+if [ ! -f "$HOME/.config/dotfiles/settings/settings-disabled" ]; then
+    info "Iniciando Ajustes de Dotfiles"
+    PROFILE="dotfiles" qs -p $HOME/.local/share/dotfiles-settings/quickshell &
+    info "Ajustes de Dotfiles iniciados"
+else
+    info "Ajustes de Dotfiles desactivado (settings-disabled). Lanzar manual: PROFILE=dotfiles qs -p $HOME/.local/share/dotfiles-settings/quickshell &"
+fi
 
-# Start Quickshell Overview
-info "Iniciando la vista general de Quickshell"
-qs -p $HOME/.local/share/quickshell-overview &
-info "Vista general de Quickshell iniciada"
+# Start Quickshell Overview (opcional para ahorrar RAM)
+# Para desactivar: touch $HOME/.config/dotfiles/settings/overview-disabled
+if [ ! -f "$HOME/.config/dotfiles/settings/overview-disabled" ]; then
+    info "Iniciando la vista general de Quickshell"
+    qs -p $HOME/.local/share/quickshell-overview &
+    info "Vista general de Quickshell iniciada"
+else
+    info "Overview desactivado (overview-disabled)."
+fi
 
-# Start Dock
+# Start Dock (opcional para ahorrar RAM)
+# Para desactivar: touch $HOME/.config/dotfiles/settings/dock-disabled
 # External ML4W Dock dependency (https://github.com/mylinuxforwork/ml4w-dock).
 # The upstream name and command are kept intentionally; see CREDITS.md.
-info "Iniciando el dock"
-ml4w-dock start &
-info "Dock iniciado"
+if [ ! -f "$HOME/.config/dotfiles/settings/dock-disabled" ]; then
+    info "Iniciando el dock"
+    ml4w-dock start &
+    info "Dock iniciado"
+else
+    info "Dock desactivado (dock-disabled)."
+fi"
 
 # Start Welcome App
 info "Iniciando la aplicación de bienvenida"

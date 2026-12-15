@@ -1,13 +1,3 @@
 #!/usr/bin/env bash
-#  ____      _                 _   ____             _
-# |  _ \ ___| | ___   __ _  __| | |  _ \  ___   ___| | __
-# | |_) / _ \ |/ _ \ / _` |/ _` | | | | |/ _ \ / __| |/ /
-# |  _ <  __/ | (_) | (_| | (_| | | |_| | (_) | (__|   <
-# |_| \_\___|_|\___/ \__,_|\__,_| |____/ \___/ \___|_|\_\
-#
-# Reload the Quickshell dock of the dotfiles: tells the running dock to re-read its
-# dock settings file (~/.config/ml4w-dock/config.json) and apply it live.
-
-# External ML4W Dock dependency (https://github.com/mylinuxforwork/ml4w-dock).
-# The upstream name and command are kept intentionally; see CREDITS.md.
-ml4w-dock reload
+# Reload/re-read dock config (dock integrado en Quickshell principal)
+qs ipc call dock reload 2>/dev/null || true

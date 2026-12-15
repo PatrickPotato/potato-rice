@@ -7,7 +7,7 @@ error_container = "rgba(93000aff)"
 
 inverse_on_surface = "rgba(322f35ff)"
 
-inverse_primary = "rgba(66558eff)"
+inverse_primary = "rgba(67558eff)"
 
 inverse_surface = "rgba(e7e0e8ff)"
 
@@ -17,7 +17,7 @@ on_error = "rgba(690005ff)"
 
 on_error_container = "rgba(ffdad6ff)"
 
-on_primary = "rgba(37265dff)"
+on_primary = "rgba(37265cff)"
 
 on_primary_container = "rgba(eaddffff)"
 
@@ -25,7 +25,7 @@ on_primary_fixed = "rgba(220f46ff)"
 
 on_primary_fixed_variant = "rgba(4e3d75ff)"
 
-on_secondary = "rgba(332d41ff)"
+on_secondary = "rgba(342d41ff)"
 
 on_secondary_container = "rgba(e9def8ff)"
 
@@ -39,7 +39,7 @@ on_surface_variant = "rgba(cbc4cfff)"
 
 on_tertiary = "rgba(4a2531ff)"
 
-on_tertiary_container = "rgba(ffd9e2ff)"
+on_tertiary_container = "rgba(ffd9e1ff)"
 
 on_tertiary_fixed = "rgba(31101cff)"
 
@@ -69,7 +69,7 @@ secondary_fixed_dim = "rgba(ccc2dbff)"
 
 shadow = "rgba(000000ff)"
 
-source_color = "rgba(6a50a4ff)"
+source_color = "rgba(694ea3ff)"
 
 surface = "rgba(141218ff)"
 
@@ -95,7 +95,7 @@ tertiary = "rgba(f0b8c6ff)"
 
 tertiary_container = "rgba(643b47ff)"
 
-tertiary_fixed = "rgba(ffd9e2ff)"
+tertiary_fixed = "rgba(ffd9e1ff)"
 
 tertiary_fixed_dim = "rgba(f0b8c6ff)"
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Capturadora de pantalla: capturas + control de grabación de OBS.
-# La interfaz y toda la lógica están en capturadora.py. No se envían
-# notificaciones de escritorio: los avisos se muestran en la ventana.
+# Captura de pantalla: selecciona un área y la copia al portapapeles.
+# Sin notificaciones, sin guardar archivo.
+set -euo pipefail
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+geom="$(slurp -d 2>/dev/null)" || exit 0
+[ -n "$geom" ] || exit 0
 
-exec python3 "$SCRIPT_DIR/capturadora.py" "$@"
+grim -g "$geom" - | wl-copy --type image/png

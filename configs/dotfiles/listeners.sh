@@ -8,7 +8,7 @@
 # LISTENERS["short-name"]="full/path/to/script.sh"
 declare -A LISTENERS
 LISTENERS["gtk-theme-switcher"]="$HOME/.config/dotfiles/listeners/gtk-theme-switcher.sh"
-LISTENERS["low-bat-notification"]="$HOME/.config/dotfiles/listeners/low-bat-notification.sh"
+# LISTENERS["low-bat-notification"]="$HOME/.config/dotfiles/listeners/low-bat-notification.sh"  # disabled (desktop/no battery) to save RAM
 # Example for another listener:
 # LISTENERS["another-listener"]="$HOME/.config/dotfiles/listeners/another-listener.sh"
 

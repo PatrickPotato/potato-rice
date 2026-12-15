@@ -34,7 +34,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Pango", "1.0")
-from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 HOME = Path.home()
 SETTINGS_DIR = HOME / ".config" / "dotfiles" / "settings"
@@ -796,9 +796,25 @@ class MainWindow(Gtk.ApplicationWindow):
 
         self._install_css()
         self._build_ui()
+        self._install_key_controller()
         self._refresh_status_async(show_error=False)
 
     # -- construcción de la interfaz --------------------------------------
+    def _install_key_controller(self) -> None:
+        key_controller = Gtk.EventControllerKey()
+        key_controller.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        key_controller.connect("key-pressed", self._on_key_pressed)
+        self.add_controller(key_controller)
+
+    def _on_key_pressed(self, _controller: Gtk.EventControllerKey,
+                        keyval: int, _keycode: int, _state: Gdk.ModifierType) -> bool:
+        if keyval == Gdk.KEY_Escape:
+            # Cerrar solo esta ventana/proceso: cada instancia es independiente
+            # y no debe tocar otras capturadoras ni procesos externos (OBS).
+            self.close()
+            return True
+        return False
+
     def _install_css(self) -> None:
         provider = Gtk.CssProvider()
         provider.load_from_data(CSS)
@@ -1201,7 +1217,12 @@ class MainWindow(Gtk.ApplicationWindow):
 
 class CapturadoraApp(Gtk.Application):
     def __init__(self) -> None:
-        super().__init__(application_id="org.patrick.capturadora")
+        # NON_UNIQUE evita que GApplication derive la nueva ejecución a una
+        # instancia ya abierta: cada lanzamiento crea su propia ventana.
+        super().__init__(
+            application_id="org.patrick.capturadora",
+            flags=Gio.ApplicationFlags.NON_UNIQUE,
+        )
         self.window: MainWindow | None = None
 
     def do_activate(self) -> None:

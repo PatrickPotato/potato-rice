@@ -313,6 +313,12 @@ PanelWindow {
         root.calendarOpen = true
     }
 
+    // Cierra el panel abierto desde el borde superior. Se usa al activar otra
+    // interfaz desde su borde, para no dejar dos abiertas a la vez.
+    function closeFromEdge(): void {
+        root.calendarOpen = false
+    }
+
     // Persist the weather location chosen in the panel. Only the weather group
     // is touched; the rest of the file is kept as parsed.
     function persistWeatherLocation(latitude, longitude, label, countryCode,
@@ -357,10 +363,21 @@ PanelWindow {
     // the pill and the screen edge, or brushing past the edge of the pill.
     property bool pointerHeld: false
 
+    // El borde superior sigue ocupado por el puntero. Mantiene abierto el panel
+    // de la barra mientras se entra desde ahí, y evita que se cierre durante el
+    // recorrido desde el borde hasta el propio panel.
+    property bool activationHeld: false
+
     Timer {
         id: hideDelay
         interval: root.settings.bar.hideDelay
-        onTriggered: root.pointerHeld = false
+        onTriggered: {
+            root.pointerHeld = false
+            // El panel de información abierto desde el borde se cierra cuando
+            // el puntero deja la barra y su panel.
+            if (root.calendarOpen && !root.activationHeld && !barHover.hovered)
+                root.calendarOpen = false
+        }
     }
 
     HoverHandler {
@@ -372,6 +389,39 @@ PanelWindow {
             } else {
                 hideDelay.restart()
             }
+        }
+    }
+
+    // Mantener abierto solo mientras el puntero esté sobre la barra/panel
+    // o sobre el borde superior (activación). Al alejarse un poco, cerrar.
+    Timer {
+        id: edgeLeaveClose
+        interval: 180
+        repeat: false
+        onTriggered: {
+            if (!barHover.hovered && !root.activationHeld) {
+                root.pointerHeld = false
+                if (root.calendarOpen) root.calendarOpen = false
+                // si se abrió por borde pero nunca entró al panel, colapsar
+                if (!barHover.hovered && !root.activationHeld) root.barExpanded = false
+            }
+        }
+    }
+
+    onActivationHeldChanged: {
+        if (activationHeld) {
+            hideDelay.stop()
+            edgeLeaveClose.stop()
+        } else {
+            edgeLeaveClose.restart()
+        }
+    }
+
+    Connections {
+        target: barHover
+        function onHoveredChanged() {
+            if (barHover.hovered) edgeLeaveClose.stop()
+            else edgeLeaveClose.restart()
         }
     }
 

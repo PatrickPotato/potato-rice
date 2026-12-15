@@ -9,6 +9,7 @@ import "WallpaperApp"
 import "StatusbarApp"
 import "PaletteApp"
 import "EdgeApp"
+import "DockApp"
 import "CustomTheme"
 
 ShellRoot {
@@ -47,15 +48,42 @@ ShellRoot {
     }
 
     PowerWindow {}
-    SidebarWindow { id: sidebarWindow }
-    WallpaperWindow { id: wallpaperWindow }
+    SidebarWindow {
+        id: sidebarWindow
+        activationHeld: edgeActivation.rightHovered
+    }
+    WallpaperWindow {
+        id: wallpaperWindow
+        activationHeld: edgeActivation.leftHovered
+    }
     VideoWallpaperWindow {}
     PaletteWindow {}
-    StatusbarWindow { id: statusbarWindow }
+    StatusbarWindow {
+        id: statusbarWindow
+        activationHeld: edgeActivation.topHovered
+    }
+
+    Dock {}
 
     EdgeActivation {
-        onTopTriggered: statusbarWindow.openFromEdge()
-        onRightTriggered: sidebarWindow.isOpen = true
-        onLeftTriggered: wallpaperWindow.isOpen = true
+        id: edgeActivation
+
+        // Al activar una interfaz desde su borde, cerrar primero las otras dos:
+        // así nunca quedan dos abiertas a la vez y el cambio no parpadea.
+        onTopTriggered: {
+            wallpaperWindow.isOpen = false
+            sidebarWindow.isOpen = false
+            statusbarWindow.openFromEdge()
+        }
+        onRightTriggered: {
+            wallpaperWindow.isOpen = false
+            statusbarWindow.closeFromEdge()
+            sidebarWindow.isOpen = true
+        }
+        onLeftTriggered: {
+            sidebarWindow.isOpen = false
+            statusbarWindow.closeFromEdge()
+            wallpaperWindow.isOpen = true
+        }
     }
 }

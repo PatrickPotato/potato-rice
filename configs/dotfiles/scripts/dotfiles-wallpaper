@@ -286,20 +286,8 @@ apply_video_backup() {
 }
 
 reload_waybar() {
-    if [ -f "$SETTINGS_WAYBAR_DISABLED" ]; then
-        info "Waybar está desactivado; se omite el reinicio"
-        return
-    fi
-    if pgrep -x waybar >/dev/null; then
-        info "Waybar está en ejecución."
-        killall waybar || true
-        sleep 0.5
-    else
-        info "Waybar no está en ejecución"
-    fi
-    nohup bash -c "$HOME/.config/waybar/launch.sh" > /dev/null 2>&1 &
-    disown
-    info "Waybar reiniciado"
+    # Waybar desinstalado/eliminado del flujo: no-op
+    return 0
 }
 
 reload_quickshell() {
@@ -523,7 +511,7 @@ if "$SKIP_THEMING"; then
 else
     if [ "$PALETTE_MODE" = "adaptive" ]; then
         run_matugen
-        reload_waybar
+        # reload_waybar (waybar eliminado)
         reload_quickshell
         reload_pywalfox
         reload_swaync
